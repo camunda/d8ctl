@@ -1,3 +1,10 @@
+## [0.13.1](https://github.com/camunda/d8ctl/compare/v0.13.0...v0.13.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* link Linux release binaries against glibc 2.31 ([#49](https://github.com/camunda/d8ctl/issues/49)) ([a3b375c](https://github.com/camunda/d8ctl/commit/a3b375c37b3328d10947983b36b4647bd0d5c00d))
+
 # [0.13.0](https://github.com/camunda/d8ctl/compare/v0.12.0...v0.13.0) (2026-11-25)
 
 
