@@ -29,7 +29,17 @@ jobs:
       - name: Fail if the catalog drifted
         run: git diff --exit-code -- source/d8ctl/generated
       - run: dub test
-      - run: dub build -b release
+      # The binary this job runs, and the one release.yml ships, is the glibc
+      # 2.31 link. dub test above stays on the host link.
+      - name: Linux release link (glibc 2.31)
+        if: runner.os == 'Linux'
+        run: |
+          bash scripts/linux-glibc231.sh build
+          bash scripts/linux-glibc231.sh check ./d8ctl
+          bash scripts/linux-glibc231.sh smoke ./d8ctl
+      - name: Release build
+        if: runner.os != 'Linux'
+        run: dub build -b release
       - run: ./d8ctl --help
       - run: ./d8ctl cluster topology get --help
       - name: Shell completion (bash, zsh, fish) answers a real Tab
