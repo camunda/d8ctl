@@ -6,8 +6,8 @@ d8ctl is published to npm as `@camunda8/d8ctl` plus one package per platform:
 | --- | --- |
 | `@camunda8/d8ctl-darwin-arm64` | `d8ctl-darwin-arm64` |
 | `@camunda8/d8ctl-darwin-x64` | `d8ctl-darwin-amd64` |
-| `@camunda8/d8ctl-linux-x64` (glibc) | `d8ctl-linux-amd64` |
-| `@camunda8/d8ctl-linux-arm64` (glibc) | `d8ctl-linux-arm64` |
+| `@camunda8/d8ctl-linux-x64` (glibc 2.31+) | `d8ctl-linux-amd64` |
+| `@camunda8/d8ctl-linux-arm64` (glibc 2.31+) | `d8ctl-linux-arm64` |
 | `@camunda8/d8ctl-win32-x64` | `d8ctl-windows-amd64.exe` |
 
 The main package lists the platform packages as `optionalDependencies`. Each

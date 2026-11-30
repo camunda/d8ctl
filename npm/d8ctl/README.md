@@ -14,7 +14,7 @@ d8ctl --help
 npx @camunda8/d8ctl cluster topology get
 ```
 
-Supported: macOS (arm64, x64), Linux glibc (x64, arm64; needs `libcurl4`),
+Supported: macOS (arm64, x64), Linux glibc 2.31 or newer (x64, arm64; needs `libcurl4`),
 Windows x64. Other installs (Homebrew, release binaries) and docs:
 <https://github.com/camunda/d8ctl>.
 

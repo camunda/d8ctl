@@ -78,7 +78,18 @@ jobs:
       - name: Stamp ${{ needs.version.outputs.next }}
         run: bash scripts/prepare-release.sh "${{ needs.version.outputs.next }}"
       - run: dub test
-      - run: dub build -b release
+      # Linux ships a glibc 2.31 link (Ubuntu 20.04 and newer). LDC stays on
+      # this runner; scripts/linux-glibc231.sh only changes the link, then
+      # refuses the artifact unless it is a PIE whose highest GLIBC_ is 2.31.
+      - name: Linux release link (glibc 2.31)
+        if: runner.os == 'Linux'
+        run: |
+          bash scripts/linux-glibc231.sh build
+          bash scripts/linux-glibc231.sh check ./d8ctl
+          bash scripts/linux-glibc231.sh smoke ./d8ctl
+      - name: Release build
+        if: runner.os != 'Linux'
+        run: dub build -b release
       - name: Stage binary
         run: |
           set -euo pipefail

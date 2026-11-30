@@ -289,8 +289,8 @@ Or download the binary for your platform from
 [Releases](https://github.com/camunda/d8ctl/releases): `d8ctl-darwin-arm64`,
 `d8ctl-darwin-amd64`, `d8ctl-linux-amd64`, `d8ctl-linux-arm64`, or
 `d8ctl-windows-amd64.exe`. Each has a `.sha256` file to check it against. The
-Linux binaries need glibc and `libcurl4`. On Windows d8ctl uses the system's
-HTTP stack (WinHTTP), so nothing else is needed.
+Linux binaries need glibc 2.31 or newer (Ubuntu 20.04) and `libcurl4`. On
+Windows d8ctl uses the system's HTTP stack (WinHTTP), so nothing else is needed.
 
 ### Shell completion
 
