@@ -1,3 +1,10 @@
+# [0.14.0](https://github.com/camunda/d8ctl/compare/v0.13.1...v0.14.0) (2026-12-01)
+
+
+### Features
+
+* read cluster command names from bundler metadata ([#51](https://github.com/camunda/d8ctl/issues/51)) ([d5d247d](https://github.com/camunda/d8ctl/commit/d5d247d3a7d2173e4f404518caab6b0089ad4c19)), closes [#50](https://github.com/camunda/d8ctl/issues/50)
+
 ## [0.13.1](https://github.com/camunda/d8ctl/compare/v0.13.0...v0.13.1) (2026-11-30)
 
 
