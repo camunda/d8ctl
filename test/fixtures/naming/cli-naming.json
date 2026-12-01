@@ -1,0 +1,1059 @@
+{
+  "description": "Shared test vectors for CLI command naming (camunda-schema-bundler#65). Input: operations as CliNamingInput (operationId, method, path, pathParams, vendorExtensions). cases[].expected is the cli object for each input operation, in input order (null = no command). errors[] must throw; the message contains errors[].error. Each case is evaluated on its own.",
+  "schemaVersion": "2.1.0",
+  "cases": [
+    {
+      "name": "plain splits",
+      "description": "Leading known verb; the remainder in kebab case is the resource.",
+      "operations": [
+        {
+          "operationId": "searchProcessInstances",
+          "method": "post",
+          "path": "/process-instances/search",
+          "pathParams": []
+        },
+        {
+          "operationId": "assignUserToGroup",
+          "method": "put",
+          "path": "/groups/{groupId}/users/{username}",
+          "pathParams": [
+            "username",
+            "groupId"
+          ]
+        },
+        {
+          "operationId": "pinClock",
+          "method": "put",
+          "path": "/clock",
+          "pathParams": []
+        },
+        {
+          "operationId": "getProcessInstanceCallHierarchy",
+          "method": "get",
+          "path": "/process-instances/{processInstanceKey}/call-hierarchy",
+          "pathParams": [
+            "processInstanceKey"
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "resource": "process-instances",
+          "verb": "search",
+          "command": [
+            "process-instances",
+            "search"
+          ],
+          "aliases": [],
+          "audience": "public",
+          "positional": []
+        },
+        {
+          "resource": "user-to-group",
+          "verb": "assign",
+          "command": [
+            "user-to-group",
+            "assign"
+          ],
+          "aliases": [],
+          "audience": "public",
+          "positional": [
+            "groupId",
+            "username"
+          ]
+        },
+        {
+          "resource": "clock",
+          "verb": "pin",
+          "command": [
+            "clock",
+            "pin"
+          ],
+          "aliases": [],
+          "audience": "public",
+          "positional": []
+        },
+        {
+          "resource": "process-instance-call-hierarchy",
+          "verb": "get",
+          "command": [
+            "process-instance-call-hierarchy",
+            "get"
+          ],
+          "aliases": [],
+          "audience": "public",
+          "positional": [
+            "processInstanceKey"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "unlisted leading verb",
+      "description": "A leading lowercase word that is not a known verb is still the verb.",
+      "operations": [
+        {
+          "operationId": "releaseLock",
+          "method": "post",
+          "path": "/locks/{lockKey}/release",
+          "pathParams": [
+            "lockKey"
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "resource": "lock",
+          "verb": "release",
+          "command": [
+            "lock",
+            "release"
+          ],
+          "aliases": [],
+          "audience": "public",
+          "positional": [
+            "lockKey"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "longest known verb wins",
+      "description": "Known verbs are matched longest first, and only at a word boundary (next char uppercase).",
+      "operations": [
+        {
+          "operationId": "unassignUserTask",
+          "method": "delete",
+          "path": "/user-tasks/{userTaskKey}/assignee",
+          "pathParams": [
+            "userTaskKey"
+          ]
+        },
+        {
+          "operationId": "getting",
+          "method": "get",
+          "path": "/getting",
+          "pathParams": []
+        }
+      ],
+      "expected": [
+        {
+          "resource": "user-task",
+          "verb": "unassign",
+          "command": [
+            "user-task",
+            "unassign"
+          ],
+          "aliases": [],
+          "audience": "public",
+          "positional": [
+            "userTaskKey"
+          ]
+        },
+        {
+          "resource": "getting",
+          "verb": "getting",
+          "command": [
+            "getting",
+            "getting"
+          ],
+          "aliases": [],
+          "audience": "public",
+          "positional": []
+        }
+      ]
+    },
+    {
+      "name": "verb-only operationId",
+      "description": "If the operationId is only a verb, the resource is the verb itself.",
+      "operations": [
+        {
+          "operationId": "restore",
+          "method": "post",
+          "path": "/restore",
+          "pathParams": []
+        }
+      ],
+      "expected": [
+        {
+          "resource": "restore",
+          "verb": "restore",
+          "command": [
+            "restore",
+            "restore"
+          ],
+          "aliases": [],
+          "audience": "public",
+          "positional": []
+        }
+      ]
+    },
+    {
+      "name": "x-cli command",
+      "description": "x-cli.command is the exact path: last word is the verb, the rest (space-joined) the resource.",
+      "operations": [
+        {
+          "operationId": "startFeature",
+          "method": "post",
+          "path": "/features",
+          "pathParams": [],
+          "vendorExtensions": {
+            "x-cli": {
+              "command": [
+                "feature",
+                "start"
+              ]
+            }
+          }
+        },
+        {
+          "operationId": "getFeatureTaskLog",
+          "method": "get",
+          "path": "/features/{featureId}/tasks/{taskId}/log",
+          "pathParams": [
+            "featureId",
+            "taskId"
+          ],
+          "vendorExtensions": {
+            "x-cli": {
+              "command": [
+                "feature",
+                "task",
+                "log"
+              ]
+            }
+          }
+        },
+        {
+          "operationId": "listGuides",
+          "method": "get",
+          "path": "/guides",
+          "pathParams": [],
+          "vendorExtensions": {
+            "x-cli": {
+              "command": [
+                "guide"
+              ]
+            }
+          }
+        }
+      ],
+      "expected": [
+        {
+          "resource": "feature",
+          "verb": "start",
+          "command": [
+            "feature",
+            "start"
+          ],
+          "aliases": [],
+          "audience": "public",
+          "positional": []
+        },
+        {
+          "resource": "feature task",
+          "verb": "log",
+          "command": [
+            "feature",
+            "task",
+            "log"
+          ],
+          "aliases": [],
+          "audience": "public",
+          "positional": [
+            "featureId",
+            "taskId"
+          ]
+        },
+        {
+          "resource": "",
+          "verb": "guide",
+          "command": [
+            "guide"
+          ],
+          "aliases": [],
+          "audience": "public",
+          "positional": []
+        }
+      ]
+    },
+    {
+      "name": "x-cli aliases",
+      "description": "x-cli.aliases adds further command paths.",
+      "operations": [
+        {
+          "operationId": "getStatus",
+          "method": "get",
+          "path": "/status",
+          "pathParams": [],
+          "vendorExtensions": {
+            "x-cli": {
+              "command": [
+                "status",
+                "show"
+              ],
+              "aliases": [
+                [
+                  "st"
+                ]
+              ]
+            }
+          }
+        }
+      ],
+      "expected": [
+        {
+          "resource": "status",
+          "verb": "show",
+          "command": [
+            "status",
+            "show"
+          ],
+          "aliases": [
+            [
+              "st"
+            ]
+          ],
+          "audience": "public",
+          "positional": []
+        }
+      ]
+    },
+    {
+      "name": "operator audience",
+      "description": "x-cli.audience operator, or x-mcp exclusion with no x-cli, marks the command operator-only; x-cli without audience overrides x-mcp.",
+      "operations": [
+        {
+          "operationId": "resetClock",
+          "method": "post",
+          "path": "/clock/reset",
+          "pathParams": [],
+          "vendorExtensions": {
+            "x-cli": {
+              "audience": "operator"
+            }
+          }
+        },
+        {
+          "operationId": "deleteEverything",
+          "method": "delete",
+          "path": "/everything",
+          "pathParams": [],
+          "vendorExtensions": {
+            "x-mcp": false
+          }
+        },
+        {
+          "operationId": "purgeCache",
+          "method": "post",
+          "path": "/cache/purge",
+          "pathParams": [],
+          "vendorExtensions": {
+            "x-mcp": {
+              "exclude": true
+            }
+          }
+        },
+        {
+          "operationId": "syncThings",
+          "method": "post",
+          "path": "/things/sync",
+          "pathParams": [],
+          "vendorExtensions": {
+            "x-mcp": false,
+            "x-cli": {}
+          }
+        }
+      ],
+      "expected": [
+        {
+          "resource": "clock",
+          "verb": "reset",
+          "command": [
+            "clock",
+            "reset"
+          ],
+          "aliases": [],
+          "audience": "operator",
+          "positional": []
+        },
+        {
+          "resource": "everything",
+          "verb": "delete",
+          "command": [
+            "everything",
+            "delete"
+          ],
+          "aliases": [],
+          "audience": "operator",
+          "positional": []
+        },
+        {
+          "resource": "cache",
+          "verb": "purge",
+          "command": [
+            "cache",
+            "purge"
+          ],
+          "aliases": [],
+          "audience": "operator",
+          "positional": []
+        },
+        {
+          "resource": "things",
+          "verb": "sync",
+          "command": [
+            "things",
+            "sync"
+          ],
+          "aliases": [],
+          "audience": "public",
+          "positional": []
+        }
+      ]
+    },
+    {
+      "name": "exclude and non-CLI methods",
+      "description": "x-cli.exclude: true and methods other than GET/POST/PUT/PATCH/DELETE get cli: null.",
+      "operations": [
+        {
+          "operationId": "getSecret",
+          "method": "get",
+          "path": "/secret",
+          "pathParams": [],
+          "vendorExtensions": {
+            "x-cli": {
+              "exclude": true
+            }
+          }
+        },
+        {
+          "operationId": "headProbe",
+          "method": "head",
+          "path": "/probe",
+          "pathParams": []
+        }
+      ],
+      "expected": [
+        null,
+        null
+      ]
+    },
+    {
+      "name": "positional",
+      "description": "x-cli.positional when set, else path parameters in placeholder order.",
+      "operations": [
+        {
+          "operationId": "getChild",
+          "method": "get",
+          "path": "/parents/{parentId}/children/{childId}",
+          "pathParams": [
+            "childId",
+            "parentId"
+          ]
+        },
+        {
+          "operationId": "createWidget",
+          "method": "post",
+          "path": "/widgets/{widgetKey}",
+          "pathParams": [
+            "widgetKey"
+          ],
+          "vendorExtensions": {
+            "x-cli": {
+              "positional": [
+                "widgetKey",
+                "name"
+              ]
+            }
+          },
+          "bodyFields": [
+            "name",
+            "size"
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "resource": "child",
+          "verb": "get",
+          "command": [
+            "child",
+            "get"
+          ],
+          "aliases": [],
+          "audience": "public",
+          "positional": [
+            "parentId",
+            "childId"
+          ]
+        },
+        {
+          "resource": "widget",
+          "verb": "create",
+          "command": [
+            "widget",
+            "create"
+          ],
+          "aliases": [],
+          "audience": "public",
+          "positional": [
+            "widgetKey",
+            "name"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "collision among derived names",
+      "description": "Order-independent: colliding operations are sorted by operationId (code-unit order); the first keeps the derived name, the others use the whole operationId in kebab case. Listed here in reverse order on purpose.",
+      "operations": [
+        {
+          "operationId": "searchProcess_Instances",
+          "method": "post",
+          "path": "/v2/process-instances/search",
+          "pathParams": []
+        },
+        {
+          "operationId": "searchProcessInstances",
+          "method": "post",
+          "path": "/process-instances/search",
+          "pathParams": []
+        }
+      ],
+      "expected": [
+        {
+          "resource": "search-process-instances",
+          "verb": "search",
+          "command": [
+            "search-process-instances",
+            "search"
+          ],
+          "aliases": [],
+          "audience": "public",
+          "positional": []
+        },
+        {
+          "resource": "process-instances",
+          "verb": "search",
+          "command": [
+            "process-instances",
+            "search"
+          ],
+          "aliases": [],
+          "audience": "public",
+          "positional": []
+        }
+      ]
+    },
+    {
+      "name": "collision with an x-cli command",
+      "description": "A derived name that equals an x-cli.command always falls back to the whole operationId, whatever the order.",
+      "operations": [
+        {
+          "operationId": "pinClock",
+          "method": "put",
+          "path": "/clock",
+          "pathParams": []
+        },
+        {
+          "operationId": "setClock",
+          "method": "post",
+          "path": "/clock",
+          "pathParams": [],
+          "vendorExtensions": {
+            "x-cli": {
+              "command": [
+                "clock",
+                "pin"
+              ]
+            }
+          }
+        }
+      ],
+      "expected": [
+        {
+          "resource": "pin-clock",
+          "verb": "pin",
+          "command": [
+            "pin-clock",
+            "pin"
+          ],
+          "aliases": [],
+          "audience": "public",
+          "positional": []
+        },
+        {
+          "resource": "clock",
+          "verb": "pin",
+          "command": [
+            "clock",
+            "pin"
+          ],
+          "aliases": [],
+          "audience": "public",
+          "positional": []
+        }
+      ]
+    },
+    {
+      "name": "collision between dereferenced Path Item aliases",
+      "description": "Same operationId on two paths: ties on operationId are broken by path, then method.",
+      "operations": [
+        {
+          "operationId": "getThing",
+          "method": "get",
+          "path": "/things-alias",
+          "pathParams": []
+        },
+        {
+          "operationId": "getThing",
+          "method": "get",
+          "path": "/things",
+          "pathParams": []
+        }
+      ],
+      "expected": [
+        {
+          "resource": "get-thing",
+          "verb": "get",
+          "command": [
+            "get-thing",
+            "get"
+          ],
+          "aliases": [],
+          "audience": "public",
+          "positional": []
+        },
+        {
+          "resource": "thing",
+          "verb": "get",
+          "command": [
+            "thing",
+            "get"
+          ],
+          "aliases": [],
+          "audience": "public",
+          "positional": []
+        }
+      ]
+    },
+    {
+      "name": "explicit command path may be a prefix of another",
+      "description": "Prefix-sharing explicit paths are allowed (d8ctl 0.13.0 parity); only identical paths conflict.",
+      "operations": [
+        {
+          "operationId": "a",
+          "method": "post",
+          "path": "/a",
+          "pathParams": [],
+          "vendorExtensions": {
+            "x-cli": {
+              "command": [
+                "feature"
+              ]
+            }
+          }
+        },
+        {
+          "operationId": "b",
+          "method": "post",
+          "path": "/b",
+          "pathParams": [],
+          "vendorExtensions": {
+            "x-cli": {
+              "command": [
+                "feature",
+                "task"
+              ]
+            }
+          }
+        }
+      ],
+      "expected": [
+        {
+          "resource": "",
+          "verb": "feature",
+          "command": [
+            "feature"
+          ],
+          "aliases": [],
+          "audience": "public",
+          "positional": []
+        },
+        {
+          "resource": "feature",
+          "verb": "task",
+          "command": [
+            "feature",
+            "task"
+          ],
+          "aliases": [],
+          "audience": "public",
+          "positional": []
+        }
+      ]
+    },
+    {
+      "name": "explicit alias may be a prefix of another command",
+      "operations": [
+        {
+          "operationId": "a",
+          "method": "post",
+          "path": "/a",
+          "pathParams": [],
+          "vendorExtensions": {
+            "x-cli": {
+              "command": [
+                "thing",
+                "run"
+              ],
+              "aliases": [
+                [
+                  "feature"
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "operationId": "b",
+          "method": "post",
+          "path": "/b",
+          "pathParams": [],
+          "vendorExtensions": {
+            "x-cli": {
+              "command": [
+                "feature",
+                "task"
+              ]
+            }
+          }
+        }
+      ],
+      "description": "Prefix-sharing explicit paths are allowed (d8ctl 0.13.0 parity); only identical paths conflict.",
+      "expected": [
+        {
+          "resource": "thing",
+          "verb": "run",
+          "command": [
+            "thing",
+            "run"
+          ],
+          "aliases": [
+            [
+              "feature"
+            ]
+          ],
+          "audience": "public",
+          "positional": []
+        },
+        {
+          "resource": "feature",
+          "verb": "task",
+          "command": [
+            "feature",
+            "task"
+          ],
+          "aliases": [],
+          "audience": "public",
+          "positional": []
+        }
+      ]
+    },
+    {
+      "name": "positional binds query and body inputs",
+      "operations": [
+        {
+          "operationId": "searchThings",
+          "method": "post",
+          "path": "/things/search",
+          "pathParams": [],
+          "queryParams": [
+            "page"
+          ],
+          "bodyFields": [
+            "filter"
+          ],
+          "vendorExtensions": {
+            "x-cli": {
+              "positional": [
+                "filter",
+                "page"
+              ]
+            }
+          }
+        }
+      ],
+      "expected": [
+        {
+          "resource": "things",
+          "verb": "search",
+          "command": [
+            "things",
+            "search"
+          ],
+          "aliases": [],
+          "audience": "public",
+          "positional": [
+            "filter",
+            "page"
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "name": "unresolvable collision",
+      "description": "getFOO (first by operationId) keeps foo get; getFoo falls back to get-foo, which getGetFoo already derives: fail.",
+      "operations": [
+        {
+          "operationId": "getFoo",
+          "method": "get",
+          "path": "/a",
+          "pathParams": []
+        },
+        {
+          "operationId": "getFOO",
+          "method": "get",
+          "path": "/b",
+          "pathParams": []
+        },
+        {
+          "operationId": "getGetFoo",
+          "method": "get",
+          "path": "/c",
+          "pathParams": []
+        }
+      ],
+      "error": "duplicate command"
+    },
+    {
+      "name": "x-cli.command as a string",
+      "operations": [
+        {
+          "operationId": "startFeature",
+          "method": "post",
+          "path": "/features",
+          "pathParams": [],
+          "vendorExtensions": {
+            "x-cli": {
+              "command": "feature start"
+            }
+          }
+        }
+      ],
+      "error": "must be an array of kebab-case words"
+    },
+    {
+      "name": "x-cli.command word not kebab case",
+      "operations": [
+        {
+          "operationId": "startFeature",
+          "method": "post",
+          "path": "/features",
+          "pathParams": [],
+          "vendorExtensions": {
+            "x-cli": {
+              "command": [
+                "Feature",
+                "start"
+              ]
+            }
+          }
+        }
+      ],
+      "error": "kebab-case"
+    },
+    {
+      "name": "aliases without command",
+      "operations": [
+        {
+          "operationId": "getStatus",
+          "method": "get",
+          "path": "/status",
+          "pathParams": [],
+          "vendorExtensions": {
+            "x-cli": {
+              "aliases": [
+                [
+                  "st"
+                ]
+              ]
+            }
+          }
+        }
+      ],
+      "error": "x-cli.aliases requires x-cli.command"
+    },
+    {
+      "name": "unknown x-cli key",
+      "operations": [
+        {
+          "operationId": "getStatus",
+          "method": "get",
+          "path": "/status",
+          "pathParams": [],
+          "vendorExtensions": {
+            "x-cli": {
+              "name": "x"
+            }
+          }
+        }
+      ],
+      "error": "unknown x-cli key 'name'"
+    },
+    {
+      "name": "unsupported audience",
+      "operations": [
+        {
+          "operationId": "getStatus",
+          "method": "get",
+          "path": "/status",
+          "pathParams": [],
+          "vendorExtensions": {
+            "x-cli": {
+              "audience": "admin"
+            }
+          }
+        }
+      ],
+      "error": "unsupported x-cli.audience"
+    },
+    {
+      "name": "duplicate x-cli path",
+      "operations": [
+        {
+          "operationId": "a",
+          "method": "get",
+          "path": "/a",
+          "pathParams": [],
+          "vendorExtensions": {
+            "x-cli": {
+              "command": [
+                "x",
+                "y"
+              ]
+            }
+          }
+        },
+        {
+          "operationId": "b",
+          "method": "get",
+          "path": "/b",
+          "pathParams": [],
+          "vendorExtensions": {
+            "x-cli": {
+              "command": [
+                "z"
+              ],
+              "aliases": [
+                [
+                  "x",
+                  "y"
+                ]
+              ]
+            }
+          }
+        }
+      ],
+      "error": "duplicate x-cli command path"
+    },
+    {
+      "name": "x-cli path shadows a derived command",
+      "operations": [
+        {
+          "operationId": "getStatus",
+          "method": "get",
+          "path": "/status",
+          "pathParams": []
+        },
+        {
+          "operationId": "other",
+          "method": "get",
+          "path": "/o",
+          "pathParams": [],
+          "vendorExtensions": {
+            "x-cli": {
+              "command": [
+                "status"
+              ]
+            }
+          }
+        }
+      ],
+      "error": "conflicts with the command"
+    },
+    {
+      "name": "positional omits a path parameter",
+      "operations": [
+        {
+          "operationId": "getChild",
+          "method": "get",
+          "path": "/p/{a}/c/{b}",
+          "pathParams": [
+            "a",
+            "b"
+          ],
+          "vendorExtensions": {
+            "x-cli": {
+              "positional": [
+                "a"
+              ]
+            }
+          }
+        }
+      ],
+      "error": "omits path parameter 'b'"
+    },
+    {
+      "name": "positional names an unknown input",
+      "operations": [
+        {
+          "operationId": "a",
+          "method": "post",
+          "path": "/a",
+          "pathParams": [],
+          "vendorExtensions": {
+            "x-cli": {
+              "positional": [
+                "typo"
+              ]
+            }
+          }
+        }
+      ],
+      "error": "x-cli.positional name 'typo' of a is not a path parameter"
+    },
+    {
+      "name": "positional names a query parameter of another operation",
+      "operations": [
+        {
+          "operationId": "a",
+          "method": "get",
+          "path": "/a",
+          "pathParams": [],
+          "queryParams": [
+            "page"
+          ],
+          "bodyFields": []
+        },
+        {
+          "operationId": "b",
+          "method": "get",
+          "path": "/b",
+          "pathParams": [],
+          "vendorExtensions": {
+            "x-cli": {
+              "positional": [
+                "page"
+              ]
+            }
+          }
+        }
+      ],
+      "error": "x-cli.positional name 'page' of b is not a path parameter"
+    }
+  ]
+}

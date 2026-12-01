@@ -1,0 +1,993 @@
+{
+  "description": "d8ctl 0.13.0 catalog command names (operationId -> resource, verb), extracted from source/d8ctl/generated/catalog.d at v0.13.0 (spec sha256:dcfd1b015d1e24c70c3288101ab7cbbab420a4ebda5641d68e787a32eaee0266). Golden for camunda/d8ctl#50.",
+  "operations": {
+    "getAgentDefinition": {
+      "resource": "agent-definition",
+      "verb": "get"
+    },
+    "searchAgentDefinitions": {
+      "resource": "agent-definitions",
+      "verb": "search"
+    },
+    "createAgentInstance": {
+      "resource": "agent-instance",
+      "verb": "create"
+    },
+    "getAgentInstance": {
+      "resource": "agent-instance",
+      "verb": "get"
+    },
+    "updateAgentInstance": {
+      "resource": "agent-instance",
+      "verb": "update"
+    },
+    "searchAgentInstances": {
+      "resource": "agent-instances",
+      "verb": "search"
+    },
+    "searchAgentInstanceHistory": {
+      "resource": "agent-instance-history",
+      "verb": "search"
+    },
+    "searchAuditLogs": {
+      "resource": "audit-logs",
+      "verb": "search"
+    },
+    "getAuditLog": {
+      "resource": "audit-log",
+      "verb": "get"
+    },
+    "getAuthentication": {
+      "resource": "authentication",
+      "verb": "get"
+    },
+    "searchOwnAuthorizations": {
+      "resource": "own-authorizations",
+      "verb": "search"
+    },
+    "createAuthorization": {
+      "resource": "authorization",
+      "verb": "create"
+    },
+    "searchAuthorizations": {
+      "resource": "authorizations",
+      "verb": "search"
+    },
+    "getAuthorization": {
+      "resource": "authorization",
+      "verb": "get"
+    },
+    "updateAuthorization": {
+      "resource": "authorization",
+      "verb": "update"
+    },
+    "deleteAuthorization": {
+      "resource": "authorization",
+      "verb": "delete"
+    },
+    "listRuntimeBackups": {
+      "resource": "runtime-backups",
+      "verb": "list"
+    },
+    "takeRuntimeBackup": {
+      "resource": "runtime-backup",
+      "verb": "take"
+    },
+    "getRuntimeBackupState": {
+      "resource": "runtime-backup-state",
+      "verb": "get"
+    },
+    "deleteRuntimeBackupState": {
+      "resource": "runtime-backup-state",
+      "verb": "delete"
+    },
+    "syncRuntimeBackupState": {
+      "resource": "runtime-backup-state",
+      "verb": "sync"
+    },
+    "getRuntimeBackup": {
+      "resource": "runtime-backup",
+      "verb": "get"
+    },
+    "deleteRuntimeBackup": {
+      "resource": "runtime-backup",
+      "verb": "delete"
+    },
+    "listHistoryBackups": {
+      "resource": "history-backups",
+      "verb": "list"
+    },
+    "takeHistoryBackup": {
+      "resource": "history-backup",
+      "verb": "take"
+    },
+    "getHistoryBackup": {
+      "resource": "history-backup",
+      "verb": "get"
+    },
+    "deleteHistoryBackup": {
+      "resource": "history-backup",
+      "verb": "delete"
+    },
+    "searchBatchOperationItems": {
+      "resource": "batch-operation-items",
+      "verb": "search"
+    },
+    "searchBatchOperations": {
+      "resource": "batch-operations",
+      "verb": "search"
+    },
+    "getBatchOperation": {
+      "resource": "batch-operation",
+      "verb": "get"
+    },
+    "cancelBatchOperation": {
+      "resource": "batch-operation",
+      "verb": "cancel"
+    },
+    "resumeBatchOperation": {
+      "resource": "batch-operation",
+      "verb": "resume"
+    },
+    "suspendBatchOperation": {
+      "resource": "batch-operation",
+      "verb": "suspend"
+    },
+    "getClock": {
+      "resource": "clock",
+      "verb": "get"
+    },
+    "pinClock": {
+      "resource": "clock",
+      "verb": "pin"
+    },
+    "addClock": {
+      "resource": "clock",
+      "verb": "add"
+    },
+    "resetClock": {
+      "resource": "clock",
+      "verb": "reset"
+    },
+    "createGlobalClusterVariable": {
+      "resource": "global-cluster-variable",
+      "verb": "create"
+    },
+    "getGlobalClusterVariable": {
+      "resource": "global-cluster-variable",
+      "verb": "get"
+    },
+    "updateGlobalClusterVariable": {
+      "resource": "global-cluster-variable",
+      "verb": "update"
+    },
+    "deleteGlobalClusterVariable": {
+      "resource": "global-cluster-variable",
+      "verb": "delete"
+    },
+    "searchClusterVariables": {
+      "resource": "cluster-variables",
+      "verb": "search"
+    },
+    "createTenantClusterVariable": {
+      "resource": "tenant-cluster-variable",
+      "verb": "create"
+    },
+    "getTenantClusterVariable": {
+      "resource": "tenant-cluster-variable",
+      "verb": "get"
+    },
+    "updateTenantClusterVariable": {
+      "resource": "tenant-cluster-variable",
+      "verb": "update"
+    },
+    "deleteTenantClusterVariable": {
+      "resource": "tenant-cluster-variable",
+      "verb": "delete"
+    },
+    "evaluateConditionals": {
+      "resource": "conditionals",
+      "verb": "evaluate"
+    },
+    "searchCorrelatedMessageSubscriptions": {
+      "resource": "correlated-message-subscriptions",
+      "verb": "search"
+    },
+    "evaluateDecision": {
+      "resource": "decision",
+      "verb": "evaluate"
+    },
+    "searchDecisionDefinitions": {
+      "resource": "decision-definitions",
+      "verb": "search"
+    },
+    "getDecisionDefinition": {
+      "resource": "decision-definition",
+      "verb": "get"
+    },
+    "getDecisionDefinitionXML": {
+      "resource": "decision-definition-xml",
+      "verb": "get"
+    },
+    "searchDecisionInstances": {
+      "resource": "decision-instances",
+      "verb": "search"
+    },
+    "getDecisionInstance": {
+      "resource": "decision-instance",
+      "verb": "get"
+    },
+    "deleteDecisionInstance": {
+      "resource": "decision-instance",
+      "verb": "delete"
+    },
+    "deleteDecisionInstancesBatchOperation": {
+      "resource": "decision-instances-batch-operation",
+      "verb": "delete"
+    },
+    "searchDecisionRequirements": {
+      "resource": "decision-requirements",
+      "verb": "search"
+    },
+    "getDecisionRequirements": {
+      "resource": "decision-requirements",
+      "verb": "get"
+    },
+    "getDecisionRequirementsXML": {
+      "resource": "decision-requirements-xml",
+      "verb": "get"
+    },
+    "createDeployment": {
+      "resource": "deployment",
+      "verb": "create"
+    },
+    "createDocument": {
+      "resource": "document",
+      "verb": "create"
+    },
+    "createDocuments": {
+      "resource": "documents",
+      "verb": "create"
+    },
+    "getDocument": {
+      "resource": "document",
+      "verb": "get"
+    },
+    "deleteDocument": {
+      "resource": "document",
+      "verb": "delete"
+    },
+    "createDocumentLink": {
+      "resource": "document-link",
+      "verb": "create"
+    },
+    "activateAdHocSubProcessActivities": {
+      "resource": "ad-hoc-sub-process-activities",
+      "verb": "activate"
+    },
+    "searchElementInstanceWaitStates": {
+      "resource": "element-instance-wait-states",
+      "verb": "search"
+    },
+    "searchElementInstances": {
+      "resource": "element-instances",
+      "verb": "search"
+    },
+    "getElementInstance": {
+      "resource": "element-instance",
+      "verb": "get"
+    },
+    "searchElementInstanceIncidents": {
+      "resource": "element-instance-incidents",
+      "verb": "search"
+    },
+    "createElementInstanceVariables": {
+      "resource": "element-instance-variables",
+      "verb": "create"
+    },
+    "getExportingStatus": {
+      "resource": "exporting-status",
+      "verb": "get"
+    },
+    "pauseExporting": {
+      "resource": "exporting",
+      "verb": "pause"
+    },
+    "resumeExporting": {
+      "resource": "exporting",
+      "verb": "resume"
+    },
+    "evaluateExpression": {
+      "resource": "expression",
+      "verb": "evaluate"
+    },
+    "getFormByKey": {
+      "resource": "form-by-key",
+      "verb": "get"
+    },
+    "createGlobalTaskListener": {
+      "resource": "global-task-listener",
+      "verb": "create"
+    },
+    "getGlobalTaskListener": {
+      "resource": "global-task-listener",
+      "verb": "get"
+    },
+    "updateGlobalTaskListener": {
+      "resource": "global-task-listener",
+      "verb": "update"
+    },
+    "deleteGlobalTaskListener": {
+      "resource": "global-task-listener",
+      "verb": "delete"
+    },
+    "searchGlobalTaskListeners": {
+      "resource": "global-task-listeners",
+      "verb": "search"
+    },
+    "createGroup": {
+      "resource": "group",
+      "verb": "create"
+    },
+    "searchGroups": {
+      "resource": "groups",
+      "verb": "search"
+    },
+    "getGroup": {
+      "resource": "group",
+      "verb": "get"
+    },
+    "updateGroup": {
+      "resource": "group",
+      "verb": "update"
+    },
+    "deleteGroup": {
+      "resource": "group",
+      "verb": "delete"
+    },
+    "searchClientsForGroup": {
+      "resource": "clients-for-group",
+      "verb": "search"
+    },
+    "assignClientToGroup": {
+      "resource": "client-to-group",
+      "verb": "assign"
+    },
+    "unassignClientFromGroup": {
+      "resource": "client-from-group",
+      "verb": "unassign"
+    },
+    "searchMappingRulesForGroup": {
+      "resource": "mapping-rules-for-group",
+      "verb": "search"
+    },
+    "assignMappingRuleToGroup": {
+      "resource": "mapping-rule-to-group",
+      "verb": "assign"
+    },
+    "unassignMappingRuleFromGroup": {
+      "resource": "mapping-rule-from-group",
+      "verb": "unassign"
+    },
+    "searchRolesForGroup": {
+      "resource": "roles-for-group",
+      "verb": "search"
+    },
+    "searchUsersForGroup": {
+      "resource": "users-for-group",
+      "verb": "search"
+    },
+    "assignUserToGroup": {
+      "resource": "user-to-group",
+      "verb": "assign"
+    },
+    "unassignUserFromGroup": {
+      "resource": "user-from-group",
+      "verb": "unassign"
+    },
+    "searchIncidents": {
+      "resource": "incidents",
+      "verb": "search"
+    },
+    "getIncident": {
+      "resource": "incident",
+      "verb": "get"
+    },
+    "resolveIncident": {
+      "resource": "incident",
+      "verb": "resolve"
+    },
+    "getProcessInstanceStatisticsByDefinition": {
+      "resource": "process-instance-statistics-by-definition",
+      "verb": "get"
+    },
+    "getProcessInstanceStatisticsByError": {
+      "resource": "process-instance-statistics-by-error",
+      "verb": "get"
+    },
+    "activateJobs": {
+      "resource": "jobs",
+      "verb": "activate"
+    },
+    "searchJobs": {
+      "resource": "jobs",
+      "verb": "search"
+    },
+    "updateJob": {
+      "resource": "job",
+      "verb": "update"
+    },
+    "completeJob": {
+      "resource": "job",
+      "verb": "complete"
+    },
+    "throwJobError": {
+      "resource": "job-error",
+      "verb": "throw"
+    },
+    "failJob": {
+      "resource": "job",
+      "verb": "fail"
+    },
+    "updateJobsBatchOperation": {
+      "resource": "jobs-batch-operation",
+      "verb": "update"
+    },
+    "getGlobalJobStatistics": {
+      "resource": "global-job-statistics",
+      "verb": "get"
+    },
+    "getJobTypeStatistics": {
+      "resource": "job-type-statistics",
+      "verb": "get"
+    },
+    "getJobWorkerStatistics": {
+      "resource": "job-worker-statistics",
+      "verb": "get"
+    },
+    "getJobTimeSeriesStatistics": {
+      "resource": "job-time-series-statistics",
+      "verb": "get"
+    },
+    "getJobErrorStatistics": {
+      "resource": "job-error-statistics",
+      "verb": "get"
+    },
+    "getLicense": {
+      "resource": "license",
+      "verb": "get"
+    },
+    "createMappingRule": {
+      "resource": "mapping-rule",
+      "verb": "create"
+    },
+    "searchMappingRule": {
+      "resource": "mapping-rule",
+      "verb": "search"
+    },
+    "getMappingRule": {
+      "resource": "mapping-rule",
+      "verb": "get"
+    },
+    "updateMappingRule": {
+      "resource": "mapping-rule",
+      "verb": "update"
+    },
+    "deleteMappingRule": {
+      "resource": "mapping-rule",
+      "verb": "delete"
+    },
+    "searchMessageSubscriptions": {
+      "resource": "message-subscriptions",
+      "verb": "search"
+    },
+    "correlateMessage": {
+      "resource": "message",
+      "verb": "correlate"
+    },
+    "publishMessage": {
+      "resource": "message",
+      "verb": "publish"
+    },
+    "searchProcessDefinitions": {
+      "resource": "process-definitions",
+      "verb": "search"
+    },
+    "getProcessDefinitionMessageSubscriptionStatistics": {
+      "resource": "process-definition-message-subscription-statistics",
+      "verb": "get"
+    },
+    "getProcessDefinitionInstanceStatistics": {
+      "resource": "process-definition-instance-statistics",
+      "verb": "get"
+    },
+    "getProcessDefinition": {
+      "resource": "process-definition",
+      "verb": "get"
+    },
+    "getStartProcessForm": {
+      "resource": "start-process-form",
+      "verb": "get"
+    },
+    "getProcessDefinitionStatistics": {
+      "resource": "process-definition-statistics",
+      "verb": "get"
+    },
+    "searchProcessDefinitionVariableNames": {
+      "resource": "process-definition-variable-names",
+      "verb": "search"
+    },
+    "getProcessDefinitionXML": {
+      "resource": "process-definition-xml",
+      "verb": "get"
+    },
+    "getProcessDefinitionInstanceVersionStatistics": {
+      "resource": "process-definition-instance-version-statistics",
+      "verb": "get"
+    },
+    "createProcessInstance": {
+      "resource": "process-instance",
+      "verb": "create"
+    },
+    "cancelProcessInstancesBatchOperation": {
+      "resource": "process-instances-batch-operation",
+      "verb": "cancel"
+    },
+    "deleteProcessInstancesBatchOperation": {
+      "resource": "process-instances-batch-operation",
+      "verb": "delete"
+    },
+    "resolveIncidentsBatchOperation": {
+      "resource": "incidents-batch-operation",
+      "verb": "resolve"
+    },
+    "migrateProcessInstancesBatchOperation": {
+      "resource": "process-instances-batch-operation",
+      "verb": "migrate"
+    },
+    "modifyProcessInstancesBatchOperation": {
+      "resource": "process-instances-batch-operation",
+      "verb": "modify"
+    },
+    "resumeProcessInstancesBatchOperation": {
+      "resource": "process-instances-batch-operation",
+      "verb": "resume"
+    },
+    "searchProcessInstances": {
+      "resource": "process-instances",
+      "verb": "search"
+    },
+    "suspendProcessInstancesBatchOperation": {
+      "resource": "process-instances-batch-operation",
+      "verb": "suspend"
+    },
+    "getProcessInstance": {
+      "resource": "process-instance",
+      "verb": "get"
+    },
+    "assignProcessInstanceBusinessId": {
+      "resource": "process-instance-business-id",
+      "verb": "assign"
+    },
+    "getProcessInstanceCallHierarchy": {
+      "resource": "process-instance-call-hierarchy",
+      "verb": "get"
+    },
+    "cancelProcessInstance": {
+      "resource": "process-instance",
+      "verb": "cancel"
+    },
+    "deleteProcessInstance": {
+      "resource": "process-instance",
+      "verb": "delete"
+    },
+    "resolveProcessInstanceIncidents": {
+      "resource": "process-instance-incidents",
+      "verb": "resolve"
+    },
+    "searchProcessInstanceIncidents": {
+      "resource": "process-instance-incidents",
+      "verb": "search"
+    },
+    "migrateProcessInstance": {
+      "resource": "process-instance",
+      "verb": "migrate"
+    },
+    "modifyProcessInstance": {
+      "resource": "process-instance",
+      "verb": "modify"
+    },
+    "resumeProcessInstance": {
+      "resource": "process-instance",
+      "verb": "resume"
+    },
+    "getProcessInstanceSequenceFlows": {
+      "resource": "process-instance-sequence-flows",
+      "verb": "get"
+    },
+    "getProcessInstanceStatistics": {
+      "resource": "process-instance-statistics",
+      "verb": "get"
+    },
+    "getProcessInstanceWaitStateStatistics": {
+      "resource": "process-instance-wait-state-statistics",
+      "verb": "get"
+    },
+    "suspendProcessInstance": {
+      "resource": "process-instance",
+      "verb": "suspend"
+    },
+    "searchResources": {
+      "resource": "resources",
+      "verb": "search"
+    },
+    "getResource": {
+      "resource": "resource",
+      "verb": "get"
+    },
+    "getResourceContent": {
+      "resource": "resource-content",
+      "verb": "get"
+    },
+    "getResourceContentBinary": {
+      "resource": "resource-content-binary",
+      "verb": "get"
+    },
+    "deleteResource": {
+      "resource": "resource",
+      "verb": "delete"
+    },
+    "createRole": {
+      "resource": "role",
+      "verb": "create"
+    },
+    "searchRoles": {
+      "resource": "roles",
+      "verb": "search"
+    },
+    "getRole": {
+      "resource": "role",
+      "verb": "get"
+    },
+    "updateRole": {
+      "resource": "role",
+      "verb": "update"
+    },
+    "deleteRole": {
+      "resource": "role",
+      "verb": "delete"
+    },
+    "searchClientsForRole": {
+      "resource": "clients-for-role",
+      "verb": "search"
+    },
+    "assignRoleToClient": {
+      "resource": "role-to-client",
+      "verb": "assign"
+    },
+    "unassignRoleFromClient": {
+      "resource": "role-from-client",
+      "verb": "unassign"
+    },
+    "searchGroupsForRole": {
+      "resource": "groups-for-role",
+      "verb": "search"
+    },
+    "assignRoleToGroup": {
+      "resource": "role-to-group",
+      "verb": "assign"
+    },
+    "unassignRoleFromGroup": {
+      "resource": "role-from-group",
+      "verb": "unassign"
+    },
+    "searchMappingRulesForRole": {
+      "resource": "mapping-rules-for-role",
+      "verb": "search"
+    },
+    "assignRoleToMappingRule": {
+      "resource": "role-to-mapping-rule",
+      "verb": "assign"
+    },
+    "unassignRoleFromMappingRule": {
+      "resource": "role-from-mapping-rule",
+      "verb": "unassign"
+    },
+    "searchUsersForRole": {
+      "resource": "users-for-role",
+      "verb": "search"
+    },
+    "assignRoleToUser": {
+      "resource": "role-to-user",
+      "verb": "assign"
+    },
+    "unassignRoleFromUser": {
+      "resource": "role-from-user",
+      "verb": "unassign"
+    },
+    "resolveSecrets": {
+      "resource": "secrets",
+      "verb": "resolve"
+    },
+    "listSecrets": {
+      "resource": "secrets",
+      "verb": "list"
+    },
+    "createAdminUser": {
+      "resource": "admin-user",
+      "verb": "create"
+    },
+    "broadcastSignal": {
+      "resource": "signal",
+      "verb": "broadcast"
+    },
+    "getStatus": {
+      "resource": "status",
+      "verb": "get"
+    },
+    "getUsageMetrics": {
+      "resource": "usage-metrics",
+      "verb": "get"
+    },
+    "getSystemConfiguration": {
+      "resource": "system-configuration",
+      "verb": "get"
+    },
+    "createTenant": {
+      "resource": "tenant",
+      "verb": "create"
+    },
+    "searchTenants": {
+      "resource": "tenants",
+      "verb": "search"
+    },
+    "getTenant": {
+      "resource": "tenant",
+      "verb": "get"
+    },
+    "updateTenant": {
+      "resource": "tenant",
+      "verb": "update"
+    },
+    "deleteTenant": {
+      "resource": "tenant",
+      "verb": "delete"
+    },
+    "searchClientsForTenant": {
+      "resource": "clients-for-tenant",
+      "verb": "search"
+    },
+    "assignClientToTenant": {
+      "resource": "client-to-tenant",
+      "verb": "assign"
+    },
+    "unassignClientFromTenant": {
+      "resource": "client-from-tenant",
+      "verb": "unassign"
+    },
+    "searchGroupIdsForTenant": {
+      "resource": "group-ids-for-tenant",
+      "verb": "search"
+    },
+    "assignGroupToTenant": {
+      "resource": "group-to-tenant",
+      "verb": "assign"
+    },
+    "unassignGroupFromTenant": {
+      "resource": "group-from-tenant",
+      "verb": "unassign"
+    },
+    "searchMappingRulesForTenant": {
+      "resource": "mapping-rules-for-tenant",
+      "verb": "search"
+    },
+    "assignMappingRuleToTenant": {
+      "resource": "mapping-rule-to-tenant",
+      "verb": "assign"
+    },
+    "unassignMappingRuleFromTenant": {
+      "resource": "mapping-rule-from-tenant",
+      "verb": "unassign"
+    },
+    "searchRolesForTenant": {
+      "resource": "roles-for-tenant",
+      "verb": "search"
+    },
+    "assignRoleToTenant": {
+      "resource": "role-to-tenant",
+      "verb": "assign"
+    },
+    "unassignRoleFromTenant": {
+      "resource": "role-from-tenant",
+      "verb": "unassign"
+    },
+    "searchUsersForTenant": {
+      "resource": "users-for-tenant",
+      "verb": "search"
+    },
+    "assignUserToTenant": {
+      "resource": "user-to-tenant",
+      "verb": "assign"
+    },
+    "unassignUserFromTenant": {
+      "resource": "user-from-tenant",
+      "verb": "unassign"
+    },
+    "getTopology": {
+      "resource": "topology",
+      "verb": "get"
+    },
+    "changeClusterMode": {
+      "resource": "cluster-mode",
+      "verb": "change"
+    },
+    "getRestoreStatus": {
+      "resource": "restore-status",
+      "verb": "get"
+    },
+    "restore": {
+      "resource": "restore",
+      "verb": "restore"
+    },
+    "getClusterExportingStatus": {
+      "resource": "cluster-exporting-status",
+      "verb": "get"
+    },
+    "pauseClusterExporting": {
+      "resource": "cluster-exporting",
+      "verb": "pause"
+    },
+    "resumeClusterExporting": {
+      "resource": "cluster-exporting",
+      "verb": "resume"
+    },
+    "listRuntimeBackupsAsClusterAdmin": {
+      "resource": "runtime-backups-as-cluster-admin",
+      "verb": "list"
+    },
+    "takeRuntimeBackupAsClusterAdmin": {
+      "resource": "runtime-backup-as-cluster-admin",
+      "verb": "take"
+    },
+    "getRuntimeBackupStateAsClusterAdmin": {
+      "resource": "runtime-backup-state-as-cluster-admin",
+      "verb": "get"
+    },
+    "deleteRuntimeBackupStateAsClusterAdmin": {
+      "resource": "runtime-backup-state-as-cluster-admin",
+      "verb": "delete"
+    },
+    "syncRuntimeBackupStateAsClusterAdmin": {
+      "resource": "runtime-backup-state-as-cluster-admin",
+      "verb": "sync"
+    },
+    "getRuntimeBackupAsClusterAdmin": {
+      "resource": "runtime-backup-as-cluster-admin",
+      "verb": "get"
+    },
+    "deleteRuntimeBackupAsClusterAdmin": {
+      "resource": "runtime-backup-as-cluster-admin",
+      "verb": "delete"
+    },
+    "listHistoryBackupsAsClusterAdmin": {
+      "resource": "history-backups-as-cluster-admin",
+      "verb": "list"
+    },
+    "takeHistoryBackupAsClusterAdmin": {
+      "resource": "history-backup-as-cluster-admin",
+      "verb": "take"
+    },
+    "getHistoryBackupAsClusterAdmin": {
+      "resource": "history-backup-as-cluster-admin",
+      "verb": "get"
+    },
+    "deleteHistoryBackupAsClusterAdmin": {
+      "resource": "history-backup-as-cluster-admin",
+      "verb": "delete"
+    },
+    "changeClusterModeAsClusterAdmin": {
+      "resource": "cluster-mode-as-cluster-admin",
+      "verb": "change"
+    },
+    "getClusterRebalance": {
+      "resource": "cluster-rebalance",
+      "verb": "get"
+    },
+    "triggerClusterRebalance": {
+      "resource": "cluster-rebalance",
+      "verb": "trigger"
+    },
+    "cancelClusterRebalance": {
+      "resource": "cluster-rebalance",
+      "verb": "cancel"
+    },
+    "restoreAsClusterAdmin": {
+      "resource": "as-cluster-admin",
+      "verb": "restore"
+    },
+    "getClusterStatus": {
+      "resource": "cluster-status",
+      "verb": "get"
+    },
+    "getClusterUpgradeStatus": {
+      "resource": "cluster-upgrade-status",
+      "verb": "get"
+    },
+    "getClusterTopology": {
+      "resource": "cluster-topology",
+      "verb": "get"
+    },
+    "createUser": {
+      "resource": "user",
+      "verb": "create"
+    },
+    "searchUsers": {
+      "resource": "users",
+      "verb": "search"
+    },
+    "getUser": {
+      "resource": "user",
+      "verb": "get"
+    },
+    "updateUser": {
+      "resource": "user",
+      "verb": "update"
+    },
+    "deleteUser": {
+      "resource": "user",
+      "verb": "delete"
+    },
+    "searchUserTasks": {
+      "resource": "user-tasks",
+      "verb": "search"
+    },
+    "getUserTask": {
+      "resource": "user-task",
+      "verb": "get"
+    },
+    "updateUserTask": {
+      "resource": "user-task",
+      "verb": "update"
+    },
+    "unassignUserTask": {
+      "resource": "user-task",
+      "verb": "unassign"
+    },
+    "assignUserTask": {
+      "resource": "user-task",
+      "verb": "assign"
+    },
+    "searchUserTaskAuditLogs": {
+      "resource": "user-task-audit-logs",
+      "verb": "search"
+    },
+    "completeUserTask": {
+      "resource": "user-task",
+      "verb": "complete"
+    },
+    "searchUserTaskEffectiveVariables": {
+      "resource": "user-task-effective-variables",
+      "verb": "search"
+    },
+    "getUserTaskForm": {
+      "resource": "user-task-form",
+      "verb": "get"
+    },
+    "lookupUserTask": {
+      "resource": "user-task",
+      "verb": "lookup"
+    },
+    "searchUserTaskVariables": {
+      "resource": "user-task-variables",
+      "verb": "search"
+    },
+    "searchVariables": {
+      "resource": "variables",
+      "verb": "search"
+    },
+    "getVariable": {
+      "resource": "variable",
+      "verb": "get"
+    }
+  }
+}
