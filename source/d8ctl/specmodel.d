@@ -1475,78 +1475,192 @@ private OpInfo fromPaths(Spec spec, J op)
     return o;
 }
 
+/// One operation as command naming sees it: the bundler's `CliNamingInput`
+/// (camunda-schema-bundler `computeCliNaming()`, fixture
+/// `test/fixtures/naming/cli-naming.json`).
+struct NamingInput
+{
+    string operationId;
+    string method;
+    string path;
+    string[] pathParams;
+    /// Query parameter and top-level body field names `x-cli.positional` may
+    /// name. Checked only when `knownInputs` is set.
+    string[] queryParams;
+    /// ditto
+    string[] bodyFields;
+    /// ditto
+    bool knownInputs;
+    J vendorExtensions;
+}
+
+/// The command name for one operation: the bundler's `cli` object.
+struct CliNaming
+{
+    /// No command (`x-cli.exclude`, or a method the transport does not send).
+    bool none;
+    string resource;
+    string verb;
+    string[] command;
+    string[][] aliases;
+    /// `public` or `operator`.
+    string audience;
+    string[] positional;
+    /// True when `command` came from `x-cli.command` (matched word for word).
+    bool explicit;
+    /// True when `positional` came from `x-cli.positional` (else path order).
+    bool explicitPositional;
+}
+
+private bool isCliMethod(string method)
+{
+    return ["GET", "POST", "PUT", "PATCH", "DELETE"].canFind(method.toUpper);
+}
+
+private string pointerOf(string path, string method)
+{
+    return "#/paths/" ~ pointerEscape(path) ~ "/" ~ method.toLower;
+}
+
+/**
+Name every operation of one spec the way camunda-schema-bundler names them in
+`spec-metadata.json` (`operations[].cli`, d8ctl 0.13.0's rule). The bundled
+cluster spec reads the names from the metadata; this is for specs that do not
+go through the bundler (runtime extensions), and is held to the bundler's
+shared test vectors so the two cannot drift.
+
+Collisions (same resource, case-insensitive verb) are settled independently of
+spec order: a derived name equal to an `x-cli.command` always yields; derived
+names are sorted by operationId (code units), then path, then method; the
+first keeps the name and the rest take the whole operationId in kebab case
+(a fallback never displaces another operation's derived name).
+A collision that remains, a duplicate explicit path, or an explicit path that
+shadows a derived command throws.
+*/
+CliNaming[] computeCliNaming(NamingInput[] ops)
+{
+    import std.algorithm.sorting : sort;
+
+    auto out_ = new CliNaming[ops.length];
+    bool[string] explicitKeys;
+    string[][] explicitPaths;
+    size_t[] derived;
+    foreach (i, ref op; ops)
+    {
+        const where = pointerOf(op.path, op.method);
+        auto x = parseCliExt(op.vendorExtensions, where);
+        auto n = &out_[i];
+        if (x.exclude || !isCliMethod(op.method))
+        {
+            n.none = true;
+            continue;
+        }
+        n.audience = x.audience == "operator" || (!x.present && isMcpExcluded(op.vendorExtensions))
+            ? "operator" : "public";
+        n.positional = x.positional.length ? x.positional : placeholderOrder(op.path, op.pathParams);
+        n.explicitPositional = x.positional.length > 0;
+        if (x.positional.length)
+            validatePositionalNames(op, x.positional, where);
+        if (x.command.length)
+        {
+            n.explicit = true;
+            n.command = x.command;
+            n.aliases = x.aliases;
+            foreach (pi, p; [x.command] ~ x.aliases)
+                checkPathConflicts(explicitPaths, p, op.operationId,
+                    where ~ (pi == 0 ? "/x-cli/command" : "/x-cli/aliases/" ~ (pi - 1).to!string));
+            n.resource = x.command[0 .. $ - 1].join(" ");
+            n.verb = x.command[$ - 1];
+            explicitKeys[n.resource ~ "\0" ~ n.verb.toLower] = true;
+            continue;
+        }
+        auto vr = splitOp(op.operationId);
+        n.verb = vr[0];
+        n.resource = kebab(vr[1]);
+        if (!n.resource.length)
+            n.resource = kebab(n.verb);
+        derived ~= i;
+    }
+    // Order-independent: settle derived collisions by operationId, path, method.
+    derived.sort!((a, b) {
+        if (ops[a].operationId != ops[b].operationId)
+            return ops[a].operationId < ops[b].operationId;
+        if (ops[a].path != ops[b].path)
+            return ops[a].path < ops[b].path;
+        return ops[a].method < ops[b].method;
+    });
+    // Pass 1: the first operation per derived name keeps it (unless an
+    // explicit path owns it). Pass 2: the rest take the whole operationId;
+    // a fallback that hits any name already taken fails.
+    bool[string] seen;
+    size_t[] fallback;
+    foreach (i; derived)
+    {
+        auto n = &out_[i];
+        const key = n.resource ~ "\0" ~ n.verb.toLower;
+        if (key in seen || key in explicitKeys)
+            fallback ~= i;
+        else
+            seen[key] = true;
+    }
+    foreach (i; fallback)
+    {
+        auto n = &out_[i];
+        n.resource = kebab(ops[i].operationId);
+        const key = n.resource ~ "\0" ~ n.verb.toLower;
+        if (key in seen || key in explicitKeys)
+            throw new SpecModelException("duplicate command '" ~ n.resource ~ " " ~ n.verb ~ "' for "
+                ~ ops[i].operationId, "#/paths/" ~ pointerEscape(ops[i].path));
+        seen[key] = true;
+    }
+    foreach (i; derived)
+        out_[i].command = [out_[i].resource, out_[i].verb];
+    checkDerivedAgainstExplicit(ops, out_, explicitPaths);
+    return out_;
+}
+
 /**
 Build the command model for `spec`. With metadata, operations come from
-`meta.operations`; otherwise from `paths` in document order. Every command
-gets namespace `ns`. `x-cli` extensions (nano-ide#617) override naming and
-visibility: `command` names the command, `audience: operator` and `x-mcp`
-exclusion (without `x-cli`) mark it operator-only, `exclude: true` drops it.
+`meta.operations` and their command names from `operations[].cli` (written by
+camunda-schema-bundler >= 2.6.0; metadata without it fails); otherwise
+operations come from `paths` in document order and are named by
+`computeCliNaming`. Every command gets namespace `ns`. `x-cli` extensions
+(nano-ide#617) override naming and visibility: `command` names the command,
+`audience: operator` and `x-mcp` exclusion (without `x-cli`) mark it
+operator-only, `exclude: true` drops it.
 */
 Catalog buildCatalog(Spec spec, string ns = "cluster")
 {
     Catalog cat;
     cat.specHash = spec.meta.get("specHash").orS("");
     const fromMetadata = spec.meta.has("operations");
-    bool[string] seen;
-    string[][] explicitPaths;
+    OpInfo[] ops;
+    CliNaming[] names;
     foreach (i, raw; spec.operations)
     {
-        auto op = fromMetadata ? fromMeta(spec, raw, i) : fromPaths(spec, raw);
-        const where = "#/paths/" ~ pointerEscape(op.path) ~ "/" ~ op.method.toLower;
-        auto cli = parseCliExt(op.vendorExtensions, where);
-        if (cli.exclude)
-            continue; // x-cli.exclude: the command does not exist at all.
-        // The transport sends only these verbs (HEAD and bodiless
-        // OPTIONS/TRACE always fail), so never advertise anything else.
-        import std.algorithm : canFind;
-
-        if (!["GET", "POST", "PUT", "PATCH", "DELETE"].canFind(op.method.toUpper))
+        ops ~= fromMetadata ? fromMeta(spec, raw, i) : fromPaths(spec, raw);
+        if (fromMetadata)
+            names ~= metadataNaming(raw, ops[$ - 1]);
+    }
+    if (!fromMetadata)
+    {
+        NamingInput[] ins;
+        foreach (ref op; ops)
+            ins ~= NamingInput(op.operationId, op.method, op.path, op.pathParams,
+                op.requiredQuery ~ op.optionalQuery, null, false, op.vendorExtensions);
+        names = computeCliNaming(ins);
+    }
+    foreach (i, ref op; ops)
+    {
+        auto n = names[i];
+        if (n.none || !isCliMethod(op.method))
             continue;
-        string resource;
-        string verb;
-        string[][] paths;
-        if (cli.command.length)
-        {
-            // A command path: w1..w(n-1) are groups, wn the leaf (ADR 0068).
-            paths = [cli.command] ~ cli.aliases;
-            foreach (pi, p; paths)
-                checkPathConflicts(explicitPaths, p, op.operationId,
-                    where ~ (pi == 0 ? "/x-cli/command" : "/x-cli/aliases/" ~ (pi - 1).to!string));
-            resource = cli.command[0 .. $ - 1].join(" ");
-            verb = cli.command[$ - 1];
-        }
-        else
-        {
-            auto vr = splitOp(op.operationId);
-            verb = vr[0];
-            resource = kebab(vr[1]);
-            if (!resource.length)
-                resource = kebab(verb);
-        }
-        // Lookup matches verbs case-insensitively, so collision keys must too.
-        const vkey = verb.toLower;
-        if (paths.length)
-        {
-            // Explicit paths have their own (prefix-aware) collision check;
-            // also refuse to shadow an earlier operationId-derived command.
-            if ((ns ~ "\0" ~ resource ~ "\0" ~ vkey) in seen)
-                throw new SpecModelException("duplicate command '" ~ resource ~ " " ~ verb ~ "' for "
-                    ~ op.operationId, "#/paths/" ~ pointerEscape(op.path));
-            seen[ns ~ "\0" ~ resource ~ "\0" ~ vkey] = true;
-            goto build;
-        }
-        if ((ns ~ "\0" ~ resource ~ "\0" ~ vkey) in seen)
-            resource = kebab(op.operationId);
-        if ((ns ~ "\0" ~ resource ~ "\0" ~ vkey) in seen)
-            throw new SpecModelException("duplicate command '" ~ resource ~ " " ~ verb ~ "' for "
-                ~ op.operationId, "#/paths/" ~ pointerEscape(op.path));
-        seen[ns ~ "\0" ~ resource ~ "\0" ~ vkey] = true;
-    build:
+        const where = pointerOf(op.path, op.method);
         ModelCommand c;
         c.operationId = op.operationId;
         c.namespace = ns;
-        c.resource = resource;
-        c.verb = verb;
+        c.resource = n.resource;
+        c.verb = n.verb;
         c.method = op.method.toUpper;
         c.path = op.path;
         c.summary = op.summary.strip;
@@ -1559,18 +1673,92 @@ Catalog buildCatalog(Spec spec, string ns = "cluster")
         c.params = op.params;
         c.bodyFields = bodyFieldsOf(spec, op, c.variants);
         c.rootServer = isRootServer(spec, op);
-        // Operator gate: explicit x-cli.audience wins; without any x-cli, an
-        // x-mcp exclusion defaults to operator-only (nano-workforce#961).
-        c.operatorOnly = cli.audience == "operator"
-            || (!cli.present && isMcpExcluded(op.vendorExtensions));
-        c.positional = cli.positional;
-        c.paths = paths;
+        c.operatorOnly = n.audience == "operator";
+        // Empty means path order (the default); only x-cli.positional is recorded.
+        c.positional = n.explicitPositional ? n.positional : null;
+        c.paths = n.explicit ? [n.command] ~ n.aliases : null;
         responseModel(spec, op, c.responseTarget, c.selection, c.responseFields);
-        validatePositional(c, "#/paths/" ~ pointerEscape(op.path) ~ "/" ~ op.method.toLower);
+        if (c.positional.length)
+        {
+            string[] fields;
+            foreach (f; c.bodyFields)
+                fields ~= f.name;
+            auto in_ = NamingInput(op.operationId, op.method, op.path, c.pathParams,
+                op.requiredQuery ~ op.optionalQuery, fields, true, op.vendorExtensions);
+            validatePositionalNames(in_, c.positional, where);
+        }
         cat.commands ~= c;
     }
-    checkDerivedAgainstExplicit(cat, explicitPaths);
     return cat;
+}
+
+/// The bundler's `cli` naming for one metadata operation. `cli: null` means
+/// no command; a missing `cli` is metadata from before camunda-schema-bundler
+/// 2.6.0 and fails rather than silently deriving other names.
+private CliNaming metadataNaming(J raw, ref OpInfo op)
+{
+    const where = pointerOf(op.path, op.method);
+    if (!raw.has("cli"))
+        throw new SpecModelException("metadata operation " ~ op.operationId
+            ~ " has no cli naming; rebundle with camunda-schema-bundler >= 2.6.0 (npm install && npm run bundle:spec)",
+            where);
+    auto j = raw.get("cli");
+    CliNaming n;
+    if (j is null || j.kind == Kind.null_)
+    {
+        n.none = true;
+        return n;
+    }
+    if (!j.isObj)
+        throw new SpecModelException("metadata cli of " ~ op.operationId ~ " must be an object or null", where);
+    string str(string k)
+    {
+        auto v = j.get(k);
+        if (v is null || !v.isStr)
+            throw new SpecModelException("metadata cli." ~ k ~ " of " ~ op.operationId ~ " must be a string", where);
+        return v.text;
+    }
+
+    string[] words(J v, string what)
+    {
+        if (v is null || !v.isArr)
+            throw new SpecModelException("metadata cli." ~ what ~ " of " ~ op.operationId
+                ~ " must be an array of strings", where);
+        string[] o;
+        foreach (w; itemsOf(v))
+        {
+            if (!w.isStr || !w.text.length)
+                throw new SpecModelException("metadata cli." ~ what ~ " of " ~ op.operationId
+                    ~ " must be an array of non-empty strings", where);
+            o ~= w.text;
+        }
+        return o;
+    }
+
+    n.resource = str("resource");
+    n.verb = str("verb");
+    n.audience = str("audience");
+    if (n.audience != "public" && n.audience != "operator")
+        throw new SpecModelException("unsupported metadata cli.audience '" ~ n.audience ~ "' of "
+            ~ op.operationId, where);
+    n.command = words(j.get("command"), "command");
+    if (!n.command.length || n.command[$ - 1] != n.verb || n.command[0 .. $ - 1].join(" ") != n.resource)
+        throw new SpecModelException("metadata cli.command of " ~ op.operationId
+            ~ " does not match its resource and verb", where);
+    if (!n.verb.length)
+        throw new SpecModelException("metadata cli.verb of " ~ op.operationId ~ " is empty", where);
+    auto al = j.get("aliases");
+    if (al !is null && !al.isArr)
+        throw new SpecModelException("metadata cli.aliases of " ~ op.operationId ~ " must be an array", where);
+    foreach (a; itemsOf(al))
+        n.aliases ~= words(a, "aliases");
+    n.positional = words(j.get("positional"), "positional");
+    // Explicit (word-for-word) paths are what x-cli.command authored; derived
+    // names keep d8ctl's resource/verb lookup in either order.
+    auto x = parseCliExt(op.vendorExtensions, where);
+    n.explicit = x.command.length > 0;
+    n.explicitPositional = x.positional.length > 0;
+    return n;
 }
 
 /// `params` ordered by where their `{name}` placeholder appears in `path`
@@ -1604,17 +1792,18 @@ unittest
 /// Explicit paths are matched before operationId-derived commands, so an
 /// explicit path or alias equal to, or a prefix of, either accepted order of
 /// a derived command (`resource verb` / `verb resource`) would silently steal
-/// it — whatever the declaration order. Checked after every op is known.
-private void checkDerivedAgainstExplicit(const ref Catalog cat, const string[][] explicitPaths)
+/// it — whatever the declaration order. Checked after every op is named.
+private void checkDerivedAgainstExplicit(const NamingInput[] ops, const CliNaming[] names,
+    const string[][] explicitPaths)
 {
     import std.algorithm : map;
     import std.array : array;
 
     string[] low(const string[] w) { return w.map!(x => x.toLower).array; }
 
-    foreach (ref c; cat.commands)
+    foreach (i, ref c; names)
     {
-        if (c.paths.length)
+        if (c.none || c.explicit)
             continue;
         foreach (d; [[c.resource, c.verb], [c.verb, c.resource]])
         {
@@ -1627,8 +1816,8 @@ private void checkDerivedAgainstExplicit(const ref Catalog cat, const string[][]
                     continue;
                 throw new SpecModelException("x-cli command path '" ~ k.join(" ")
                     ~ "' conflicts with the command '" ~ d.join(" ") ~ "' derived from "
-                    ~ c.operationId ~ " (give it an x-cli.command, or pick another path)",
-                    "#/paths/" ~ pointerEscape(c.path));
+                    ~ ops[i].operationId ~ " (give it an x-cli.command, or pick another path)",
+                    "#/paths/" ~ pointerEscape(ops[i].path));
             }
         }
     }
@@ -1646,35 +1835,28 @@ private void checkPathConflicts(ref string[][] known, string[] p, string opId, s
     known ~= p;
 }
 
-/// `x-cli.positional` must name each path/query parameter or body field at
-/// most once, and (when given) bind every path parameter — an unbound
-/// placeholder would otherwise reach the request URL.
-private void validatePositional(const ref ModelCommand c, string where)
+/// `x-cli.positional` must name each input at most once and bind every path
+/// parameter (an unbound placeholder would otherwise reach the request URL).
+/// With `op.knownInputs`, each name must also be a path or query parameter or
+/// a top-level body field of the operation.
+private void validatePositionalNames(const ref NamingInput op, const string[] positional, string where)
 {
-    import std.algorithm : canFind;
-
-    if (!c.positional.length)
-        return;
     bool[string] seen;
-    foreach (i, p; c.positional)
+    foreach (i, p; positional)
     {
         const at = where ~ "/x-cli/positional/" ~ i.to!string;
         if (p in seen)
             throw new SpecModelException("duplicate x-cli.positional name '" ~ p ~ "'", at);
         seen[p] = true;
-        bool known = c.pathParams.canFind(p) || c.requiredQuery.canFind(p)
-            || c.optionalQuery.canFind(p);
-        foreach (f; c.bodyFields)
-            if (f.name == p)
-                known = true;
-        if (!known)
-            throw new SpecModelException("x-cli.positional name '" ~ p
-                ~ "' is not a path/query parameter or body field of " ~ c.operationId, at);
+        if (op.knownInputs && !op.pathParams.canFind(p) && !op.queryParams.canFind(p)
+            && !op.bodyFields.canFind(p))
+            throw new SpecModelException("x-cli.positional name '" ~ p ~ "' of " ~ op.operationId
+                ~ " is not a path parameter, query parameter or body field", at);
     }
-    foreach (p; c.pathParams)
+    foreach (p; op.pathParams)
         if (p !in seen)
             throw new SpecModelException("x-cli.positional omits path parameter '" ~ p ~ "' of "
-                ~ c.operationId, where ~ "/x-cli/positional");
+                ~ op.operationId, where ~ "/x-cli/positional");
 }
 
 /// True when `x-mcp` excludes the operation (`x-mcp: false` or
@@ -2112,10 +2294,19 @@ unittest
         "/x": {"get": {"operationId": "getX", "x-cli": {"command": ["a", "b", "c"]}, "responses": {}}},
         "/y": {"get": {"operationId": "getY", "x-cli": {"command": ["z"], "aliases": [["a", "b"]]},
           "responses": {}}}}}`).commands.length == 2);
-    // An explicit path may not shadow an earlier derived command.
-    assertThrown!SpecModelException(buildCatalog(`{"paths": {
+    // A derived name equal to an explicit path yields to it, in either spec
+    // order (bundler rule, #50): the derived one takes the whole operationId.
+    foreach (yspec; [`{"paths": {
         "/x": {"get": {"operationId": "getStatus", "responses": {}}},
-        "/y": {"get": {"operationId": "getY", "x-cli": {"command": ["status", "get"]}, "responses": {}}}}}`));
+        "/y": {"get": {"operationId": "getY", "x-cli": {"command": ["status", "get"]}, "responses": {}}}}}`,
+        `{"paths": {
+        "/y": {"get": {"operationId": "getY", "x-cli": {"command": ["status", "get"]}, "responses": {}}},
+        "/x": {"get": {"operationId": "getStatus", "responses": {}}}}}`])
+    {
+        auto yc = buildCatalog(yspec);
+        foreach (c; yc.commands)
+            assert(c.operationId == "getStatus" ? c.resource == "get-status" : c.resource == "status");
+    }
     // 3+ word paths and aliases are kept as authored.
     auto deep = buildCatalog(`{"paths": {"/x": {"get": {"operationId": "getX",
         "x-cli": {"command": ["pr", "run", "cancel"], "aliases": [["cancel", "run"]]},
@@ -2476,8 +2667,10 @@ unittest
       },
       "components": {"schemas": {}}}`;
     enum meta = `{"operations": [
-      {"operationId": "listBackups", "method": "get", "path": "/backups", "successStatus": "200"},
-      {"operationId": "getDefXml", "method": "get", "path": "/def.xml", "successStatus": "200"}]}`;
+      {"operationId": "listBackups", "method": "get", "path": "/backups", "successStatus": "200",
+       "cli": {"resource": "backups", "verb": "list", "command": ["backups", "list"], "aliases": [], "audience": "public", "positional": []}},
+      {"operationId": "getDefXml", "method": "get", "path": "/def.xml", "successStatus": "200",
+       "cli": {"resource": "def-xml", "verb": "get", "command": ["def-xml", "get"], "aliases": [], "audience": "public", "positional": []}}]}`;
     auto cat = buildCatalog(spec, meta, "t");
     // The inline array-of-objects schema is recovered: json + array target.
     assert(cat.commands[0].kind == "json");
@@ -2518,7 +2711,8 @@ unittest
         "description": "ok", "content": {"application/json": {"schema":
         {"$ref": "#/components/schemas/S0"}}}}}}}}, "components": {"schemas": {` ~ schemas ~ `}}}`;
     enum meta = `{"operations": [{"operationId": "getX", "method": "get", "path": "/x",
-        "successStatus": "200", "successResponseSchemaRef": "S0"}]}`;
+        "successStatus": "200", "successResponseSchemaRef": "S0",
+        "cli": {"resource": "x", "verb": "get", "command": ["x", "get"], "aliases": [], "audience": "public", "positional": []}}]}`;
     assertThrown!OpenApiLimitException(buildCatalog(spec, meta, "t"));
 
     // A long acyclic single-property chain exceeds the cumulative depth cap.
@@ -2531,7 +2725,8 @@ unittest
         "description": "ok", "content": {"application/json": {"schema":
         {"$ref": "#/components/schemas/C0"}}}}}}}}, "components": {"schemas": {` ~ chain ~ `}}}`;
     enum meta2 = `{"operations": [{"operationId": "getX", "method": "get", "path": "/x",
-        "successStatus": "200", "successResponseSchemaRef": "C0"}]}`;
+        "successStatus": "200", "successResponseSchemaRef": "C0",
+        "cli": {"resource": "x", "verb": "get", "command": ["x", "get"], "aliases": [], "audience": "public", "positional": []}}]}`;
     assertThrown!OpenApiLimitException(buildCatalog(spec2, meta2, "t"));
 }
 
@@ -2599,4 +2794,181 @@ unittest
 
     auto src = renderCatalogModule(cat, "test");
     assert(src.indexOf(`ParamField("state", "query", "string", false, "Filter by state.", ["open", "closed"], "open", "")`) >= 0);
+}
+
+version (unittest) private string repoFile(string[] parts...)
+{
+    import std.file : readText;
+    import std.path : buildPath, dirName;
+
+    return readText(buildPath([__FILE_FULL_PATH__.dirName.dirName.dirName] ~ parts));
+}
+
+version (unittest) private string[] strs(J v)
+{
+    string[] o;
+    foreach (w; itemsOf(v))
+        o ~= w.isStr ? w.text : pyStr(w.get("name"));
+    return o;
+}
+
+/// Key-sorted JSON text of `v`, for comparing parsed documents.
+version (unittest) private string canon(J v)
+{
+    import std.algorithm.sorting : sort;
+
+    if (v is null || v.kind == Kind.null_)
+        return "null";
+    if (v.isStr)
+        return jsonQuote(v.text, false);
+    if (v.isArr)
+        return "[" ~ itemsOf(v).map!(x => canon(x)).join(",") ~ "]";
+    if (v.isObj)
+    {
+        auto ks = keysOf(v).dup;
+        ks.sort();
+        return "{" ~ ks.map!(k => jsonQuote(k, false) ~ ":" ~ canon(v.fields[k])).join(",") ~ "}";
+    }
+    return pyStr(v);
+}
+
+version (unittest) private J cliJson(const ref CliNaming n)
+{
+    import std.format : format;
+
+    if (n.none)
+        return parseJson("null");
+    string arr(const string[] a)
+    {
+        string[] q;
+        foreach (w; a)
+            q ~= jsonQuote(w, false);
+        return "[" ~ q.join(",") ~ "]";
+    }
+
+    string[] al;
+    foreach (a; n.aliases)
+        al ~= arr(a);
+    return parseJson(format!`{"resource":%s,"verb":%s,"command":%s,"aliases":[%s],"audience":%s,"positional":%s}`(
+        jsonQuote(n.resource, false), jsonQuote(n.verb, false), arr(n.command), al.join(","),
+        jsonQuote(n.audience, false), arr(n.positional)));
+}
+
+/// The D naming rule (runtime extensions) against camunda-schema-bundler's
+/// shared test vectors, vendored from camunda-schema-bundler 2.6.0
+/// `fixtures/cli-naming.json` (#50). Refresh the copy when bumping the bundler.
+unittest
+{
+    import std.exception : collectException;
+
+    auto fx = parseJson(repoFile("test", "fixtures", "naming", "cli-naming.json"));
+    NamingInput[] inputs(J ops)
+    {
+        NamingInput[] o;
+        foreach (op; itemsOf(ops))
+            o ~= NamingInput(op.get("operationId").text, op.get("method").text, op.get("path").text,
+                strs(op.get("pathParams")), strs(op.get("queryParams")), strs(op.get("bodyFields")),
+                true, op.get("vendorExtensions"));
+        return o;
+    }
+
+    size_t cases;
+    foreach (c; itemsOf(fx.get("cases")))
+    {
+        const name = c.get("name").text;
+        auto got = computeCliNaming(inputs(c.get("operations")));
+        auto want = itemsOf(c.get("expected"));
+        assert(got.length == want.length, name);
+        foreach (i, ref g; got)
+            assert(canon(cliJson(g)) == canon(want[i]),
+                name ~ ": " ~ canon(cliJson(g)) ~ " != " ~ canon(want[i]));
+        cases++;
+    }
+    assert(cases >= 10);
+    foreach (e; itemsOf(fx.get("errors")))
+    {
+        const name = e.get("name").text;
+        auto ex = collectException!SpecModelException(computeCliNaming(inputs(e.get("operations"))));
+        assert(ex !is null, name ~ ": did not throw");
+        assert(ex.msg.indexOf(e.get("error").text) >= 0, name ~ ": " ~ ex.msg);
+    }
+}
+
+/**
+Golden parity (#50): the command names the bundler writes for d8ctl's bundled
+spec equal d8ctl 0.13.0's catalog for every operation 0.13.0 had
+(`test/fixtures/naming/catalog-0.13.0.json`), and the D rule names the same
+spec identically. Any difference must be listed in `justified` with a reason.
+Operations added to the spec since 0.13.0 are only held to the D rule.
+*/
+unittest
+{
+    // operationId → reason. Empty: no naming difference from 0.13.0.
+    string[string] justified;
+
+    auto golden = parseJson(repoFile("test", "fixtures", "naming", "catalog-0.13.0.json")).get("operations");
+    auto cat = buildCatalog(repoFile("external-spec", "bundled", "rest-api.bundle.json"),
+        repoFile("external-spec", "bundled", "spec-metadata.json"), "cluster");
+    ModelCommand[string] byId;
+    foreach (c; cat.commands)
+        byId[c.operationId] = c;
+    foreach (oid; keysOf(golden))
+    {
+        if (oid in justified)
+            continue;
+        auto c = oid in byId;
+        assert(c !is null, oid ~ ": in the 0.13.0 catalog but has no command now");
+        auto g = golden.get(oid);
+        assert(c.resource == g.get("resource").text && c.verb == g.get("verb").text,
+            oid ~ ": " ~ c.resource ~ " " ~ c.verb ~ " != 0.13.0 " ~ g.get("resource").text
+            ~ " " ~ g.get("verb").text);
+        assert(!c.paths.length && !c.operatorOnly, oid);
+    }
+
+    // The D rule (runtime extensions) names the bundled spec as the bundler did.
+    auto meta = parseJson(repoFile("external-spec", "bundled", "spec-metadata.json"));
+    NamingInput[] ins;
+    J[] want;
+    foreach (op; itemsOf(meta.get("operations")))
+    {
+        ins ~= NamingInput(op.get("operationId").text, op.get("method").text, op.get("path").text,
+            strs(op.get("pathParams")), strs(op.get("queryParams")), null, false, op.get("vendorExtensions"));
+        want ~= op.get("cli");
+    }
+    auto got = computeCliNaming(ins);
+    foreach (i, ref g; got)
+        assert(canon(cliJson(g)) == canon(want[i]), ins[i].operationId ~ ": " ~ canon(cliJson(g)) ~ " != " ~ canon(want[i]));
+
+    // Operations d8ctl cannot bind are handled here, not renamed by the
+    // bundler: multipart bodies keep their command (help, catalog, --dry-run)
+    // but get no body flags and dispatch refuses them; body fields named like
+    // d8ctl's own switches (`isReservedFlag`) are not offered as flags.
+    foreach (oid; ["createDeployment", "createDocument", "createDocuments"])
+    {
+        assert(byId[oid].kind == "multipart" && !byId[oid].bodyFields.length, oid);
+    }
+    foreach (c; cat.commands)
+        foreach (f; c.bodyFields)
+            assert(!isReservedFlag(f.name), c.operationId ~ " --" ~ f.name);
+}
+
+/// Bundled metadata without `cli` (pre-2.6.0 bundler) fails generation.
+unittest
+{
+    import std.exception : collectException;
+
+    auto ex = collectException!SpecModelException(buildCatalog(
+        `{"paths": {"/x": {"get": {"operationId": "getX", "responses": {}}}}}`,
+        `{"operations": [{"operationId": "getX", "method": "get", "path": "/x"}]}`));
+    assert(ex !is null && ex.msg.indexOf("no cli naming") >= 0);
+    // cli: null drops the operation; an explicit command keeps word-for-word paths.
+    auto cat = buildCatalog(
+        `{"paths": {"/x": {"get": {"operationId": "getX", "responses": {}}},
+          "/y": {"get": {"operationId": "getY", "x-cli": {"command": ["why", "show"]}, "responses": {}}}}}`,
+        `{"operations": [{"operationId": "getX", "method": "get", "path": "/x", "cli": null},
+          {"operationId": "getY", "method": "get", "path": "/y",
+           "vendorExtensions": {"x-cli": {"command": ["why", "show"]}},
+           "cli": {"resource": "why", "verb": "show", "command": ["why", "show"], "aliases": [],
+                   "audience": "public", "positional": []}}]}`);
+    assert(cat.commands.length == 1 && cat.commands[0].paths == [["why", "show"]]);
 }
