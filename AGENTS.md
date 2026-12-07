@@ -17,7 +17,7 @@ There is no hand-written per-operation handler.
 
 Transport: `camunda-orchestration-sdk:runtime` from
 [orchestration-cluster-api-dlang](https://github.com/camunda/orchestration-cluster-api-dlang)
-(code.dlang.org `camunda-orchestration-sdk:runtime` and `:openapi` `~>11.0.0-alpha.4`, the `main`/11.x alpha line; bump it in `dub.json` and refresh `dub.selections.json` with `dub upgrade`). The SDK is not a spec source; `:openapi` is only its hardened OpenAPI reader.
+(code.dlang.org `camunda-orchestration-sdk:runtime` and `:openapi` `~>11.0.0`, the `main`/11.x line; bump it in `dub.json` and refresh `dub.selections.json` with `dub upgrade`). The SDK is not a spec source; `:openapi` is only its hardened OpenAPI reader.
 
 ## Path map
 
