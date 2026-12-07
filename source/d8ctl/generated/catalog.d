@@ -98,7 +98,7 @@ struct ParamField
 }
 
 /// SHA-256 of the bundled spec this catalog was generated from.
-enum catalogSpecHash = "sha256:5438922d8d7dbda939a594eb4dff6e0b1bf14bac10072af18a3df7fd48a47106";
+enum catalogSpecHash = "sha256:6ab988baf993927d52ebcb2f80d484bcf05296f4f9cf1c9be6f2861f4c7ff81e";
 
 /// Number of operations in the catalog.
 enum catalogOperationCount = 254;
@@ -6311,7 +6311,7 @@ immutable Command[] catalog = [
         "lookup",
         "POST",
         "/user-tasks/{userTaskKey}/lookup",
-        "Look up an active user task (alpha)",
+        "Look up an active user task",
         "8.11",
         "json",
         true,
