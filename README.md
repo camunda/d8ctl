@@ -283,7 +283,13 @@ d8ctl profile add gw --camunda-rest-address=https://gw/v2 --header 'X-Api-Key: â
 ```sh
 brew install camunda/tap/d8ctl        # macOS, Linux
 npm install -g @camunda8/d8ctl        # or: npx @camunda8/d8ctl â€¦
+curl -fsSL https://raw.githubusercontent.com/camunda/d8ctl/main/scripts/install.sh | sh   # Linux, macOS
 ```
+
+The install script picks `d8ctl-{linux,darwin}-{amd64,arm64}` from the newest
+release, checks it against its `.sha256`, and installs it to `/usr/local/bin`
+if writable, else `~/.local/bin`. Options go after `sh -s --`:
+`--version vX.Y.Z`, `--prefix DIR`, `--dry-run`.
 
 Or download the binary for your platform from
 [Releases](https://github.com/camunda/d8ctl/releases): `d8ctl-darwin-arm64`,

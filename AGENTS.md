@@ -40,6 +40,7 @@ Transport: `camunda-orchestration-sdk:runtime` from
 | `test/fixtures/naming/` | `cli-naming.json`: vendored from the `camunda-schema-bundler` package's `fixtures/` (refresh on a bundler bump). `catalog-0.13.0.json`: golden 0.13.0 names; a naming difference must be listed with its reason in the golden unittest in `specmodel.d`. |
 | `safer-d.json` | [Safer D](https://github.com/camunda/safer-d) checker config: `ioModules` and budgets. Budgets only go down (`dub run -q "safer-d:check@~>2.0" -- --ratchet`); raising one needs a reason in the PR. |
 | `scripts/prepare-release.sh` | Stamps `dub.json` + `version_.d` (the release builds, then semantic-release). |
+| `scripts/install.sh` | `curl \| sh` installer (#3): POSIX sh, picks the release asset by `uname`, verifies `.sha256`. "Latest" comes from the releases list (releases are pre-releases, `/releases/latest` 404s). |
 | `scripts/npm-stage.sh`, `npm/` | npm packages from the release binaries: `@camunda8/d8ctl` (launcher `npm/d8ctl/bin/d8ctl.js`) + one per platform. `npm/README.md` has the first-publish steps. |
 | `docs/` | GitHub Pages explainer (`camunda.github.io/d8ctl`). |
 
@@ -63,7 +64,7 @@ Pushes to `main` run `.github/workflows/release.yml`:
 3. `release` (semantic-release) tags `vX.Y.Z` and attaches the binaries to a GitHub Release.
 4. `npm` publishes the same binaries to npm when the repo variable `NPM_PUBLISH` is `true`.
 
-Homebrew lives in [camunda/homebrew-tap](https://github.com/camunda/homebrew-tap), which picks up new releases itself. `curl | sh` is #3.
+Homebrew lives in [camunda/homebrew-tap](https://github.com/camunda/homebrew-tap), which picks up new releases itself. `curl | sh` is `scripts/install.sh`.
 
 ## Commands
 
