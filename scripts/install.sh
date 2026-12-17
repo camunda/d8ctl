@@ -85,9 +85,9 @@ else
 fi
 
 if command -v sha256sum >/dev/null 2>&1; then
-  sha256() { sha256sum "$1" | awk '{print $1}'; }
+  sha256() { sha256sum < "$1" | awk '{print $1}'; }
 elif command -v shasum >/dev/null 2>&1; then
-  sha256() { shasum -a 256 "$1" | awk '{print $1}'; }
+  sha256() { shasum -a 256 < "$1" | awk '{print $1}'; }
 else
   die "need sha256sum or shasum to verify the download"
 fi
