@@ -122,6 +122,8 @@ if [ "$DRY_RUN" -eq 1 ]; then
   exit 0
 fi
 
+[ -d "$PREFIX/d8ctl" ] && die "$PREFIX/d8ctl is a directory; remove it or choose another --prefix"
+
 tmp="$(mktemp -d 2>/dev/null || mktemp -d -t d8ctl)"
 trap 'rm -rf "$tmp"' EXIT INT TERM
 
@@ -134,6 +136,9 @@ got="$(sha256 "$tmp/$ASSET")"
 [ -n "$want" ] && [ "$want" = "$got" ] || die "checksum mismatch for $ASSET (want $want, got $got)"
 
 mkdir -p "$PREFIX" || die "cannot create $PREFIX"
+[ -d "$PREFIX" ] || die "$PREFIX is not a directory"
+# mv onto a directory (or a symlink to one) would put the binary inside it.
+[ -d "$PREFIX/d8ctl" ] && die "$PREFIX/d8ctl is a directory; remove it or choose another --prefix"
 chmod 0755 "$tmp/$ASSET"
 mv -f "$tmp/$ASSET" "$PREFIX/d8ctl" || die "cannot write $PREFIX/d8ctl (try --prefix \"\$HOME/.local/bin\")"
 say "Installed $PREFIX/d8ctl ($VERSION)"
