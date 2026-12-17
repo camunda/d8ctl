@@ -15,16 +15,22 @@ done
 
 dir=$(mktemp -d)
 pid=
-cleanup() { [ -n "$pid" ] && kill "$pid" 2>/dev/null || true; rm -rf "$dir"; }
+cleanup() { if [ -n "$pid" ]; then kill "$pid" 2>/dev/null && wait "$pid" 2>/dev/null || true; fi; rm -rf "$dir"; }
 trap cleanup EXIT
 
 "$py" "$here/wire-listener.py" "$dir/port" "$dir/requests.jsonl" 2>"$dir/listener.err" &
 pid=$!
-disown "$pid" 2>/dev/null || true
 for _ in $(seq 1 100); do [ -s "$dir/port" ] && break; kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
 if [ ! -s "$dir/port" ]; then
-  echo "skip wire test (loopback listener unavailable):"; cat "$dir/listener.err" || true
-  exit 0
+  # Skip only a bind failure (listener exit 3); any other startup error or a timeout fails.
+  st=0
+  if kill -0 "$pid" 2>/dev/null; then st=124; else wait "$pid" 2>/dev/null || st=$?; fi
+  if [ "$st" = 3 ]; then
+    echo "skip wire test (loopback listener unavailable):"; cat "$dir/listener.err" || true
+    exit 0
+  fi
+  echo "FAIL: wire listener did not start (status $st):"; cat "$dir/listener.err" || true
+  exit 1
 fi
 port=$(cat "$dir/port")
 url="http://127.0.0.1:$port"
@@ -40,7 +46,7 @@ run() { # args... → d8ctl against the listener; prints its output on failure
       -u CAMUNDA_AUTH_STRATEGY -u CAMUNDA_CLIENT_ID -u CAMUNDA_CLIENT_SECRET \
       -u CAMUNDA_CLIENT_AUTH_CLIENTID -u CAMUNDA_CLIENT_AUTH_CLIENTSECRET \
       -u CAMUNDA_USERNAME -u CAMUNDA_PASSWORD -u D8CTL_PROFILE \
-      CAMUNDA_AUTH_STRATEGY=NONE \
+      CAMUNDA_AUTH_STRATEGY=NONE NO_PROXY=127.0.0.1 no_proxy=127.0.0.1 \
       HOME="$dir/home" USERPROFILE="$dir/home" APPDATA="$dir/home" XDG_CONFIG_HOME="$dir/home" \
       D8CTL_CONFIG_DIR="$dir/d8ctl" C8CTL_DATA_DIR="$dir/c8ctl" C8CTL_MODELER_DIR="$dir/modeler" \
       ${extra_env[@]+"${extra_env[@]}"} "$bin" "$@" >"$dir/out" 2>&1; then
