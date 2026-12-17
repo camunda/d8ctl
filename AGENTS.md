@@ -39,6 +39,7 @@ Transport: `camunda-orchestration-sdk:runtime` from
 | `external-spec/bundled/` | Bundled spec + `spec-metadata.json` (`npm run bundle:spec`). Committed. |
 | `test/fixtures/naming/` | `cli-naming.json`: vendored from the `camunda-schema-bundler` package's `fixtures/` (refresh on a bundler bump). `catalog-0.13.0.json`: golden 0.13.0 names; a naming difference must be listed with its reason in the golden unittest in `specmodel.d`. |
 | `safer-d.json` | [Safer D](https://github.com/camunda/safer-d) checker config: `ioModules` and budgets. Budgets only go down (`dub run -q "safer-d:check@~>2.0" -- --ratchet`); raising one needs a reason in the PR. |
+| `scripts/test-wire.sh`, `scripts/wire-listener.py` | Wire-level custom-header test (#11): an out-of-process python3 loopback listener records requests; `make test-wire` (part of `make check`) and CI. Skips when python3 or loopback is unavailable. |
 | `scripts/prepare-release.sh` | Stamps `dub.json` + `version_.d` (the release builds, then semantic-release). |
 | `scripts/npm-stage.sh`, `npm/` | npm packages from the release binaries: `@camunda8/d8ctl` (launcher `npm/d8ctl/bin/d8ctl.js`) + one per platform. `npm/README.md` has the first-publish steps. |
 | `docs/` | GitHub Pages explainer (`camunda.github.io/d8ctl`). |
