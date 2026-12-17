@@ -1,3 +1,10 @@
+# [0.15.0](https://github.com/camunda/d8ctl/compare/v0.14.0...v0.15.0) (2026-12-17)
+
+
+### Features
+
+* curl | sh install script ([#53](https://github.com/camunda/d8ctl/issues/53)) ([c836cfd](https://github.com/camunda/d8ctl/commit/c836cfdbeb0c0d8ff99fe762886c3463f25939d3)), closes [#3](https://github.com/camunda/d8ctl/issues/3)
+
 # [0.14.0](https://github.com/camunda/d8ctl/compare/v0.13.1...v0.14.0) (2026-12-01)
 
 
