@@ -38,7 +38,9 @@ run() { # args... → d8ctl against the listener; prints its output on failure
   : > "$dir/requests.jsonl"
   if ! env -u CAMUNDA_DEFAULT_HEADERS -u CAMUNDA_REST_ADDRESS -u CAMUNDA_BASE_URL \
       -u CAMUNDA_AUTH_STRATEGY -u CAMUNDA_CLIENT_ID -u CAMUNDA_CLIENT_SECRET \
+      -u CAMUNDA_CLIENT_AUTH_CLIENTID -u CAMUNDA_CLIENT_AUTH_CLIENTSECRET \
       -u CAMUNDA_USERNAME -u CAMUNDA_PASSWORD -u D8CTL_PROFILE \
+      CAMUNDA_AUTH_STRATEGY=NONE \
       HOME="$dir/home" USERPROFILE="$dir/home" APPDATA="$dir/home" XDG_CONFIG_HOME="$dir/home" \
       D8CTL_CONFIG_DIR="$dir/d8ctl" C8CTL_DATA_DIR="$dir/c8ctl" C8CTL_MODELER_DIR="$dir/modeler" \
       ${extra_env[@]+"${extra_env[@]}"} "$bin" "$@" >"$dir/out" 2>&1; then
@@ -51,12 +53,14 @@ fail=0
 header() {
   "$py" - "$dir/requests.jsonl" "$1" <<'PY'
 import json, sys
+# LF-only bytes: on Windows print() emits CRLF and $(...) strips only the LF.
+out = sys.stdout.buffer
 lines = [l for l in open(sys.argv[1], encoding="utf-8") if l.strip()]
 if not lines:
-    print("<no request>"); sys.exit(0)
+    out.write(b"<no request>\n"); sys.exit(0)
 for k, v in json.loads(lines[-1])["headers"]:
     if k.lower() == sys.argv[2].lower():
-        print(v)
+        out.write((v + "\n").encode("utf-8"))
 PY
 }
 expect() { # label got want
