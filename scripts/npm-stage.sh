@@ -85,7 +85,7 @@ pkg = {
     "repository": {"type": "git", "url": "git+https://github.com/camunda/d8ctl.git"},
     "homepage": "https://camunda.github.io/d8ctl/",
     "keywords": ["camunda", "camunda8", "cli", "agent", "orchestration", "bpmn"],
-    "bin": {"d8ctl": "bin/d8ctl.js"},
+    "bin": {"d8ctl": "bin/d8ctl.js", "d8": "bin/d8ctl.js"},
     "files": ["bin/", "LICENSE", "README.md"],
     "engines": {"node": ">=18"},
     "optionalDependencies": {name: version for name in optional},

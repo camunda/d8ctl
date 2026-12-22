@@ -142,6 +142,13 @@ mkdir -p "$PREFIX" || die "cannot create $PREFIX"
 chmod 0755 "$tmp/$ASSET"
 mv -f "$tmp/$ASSET" "$PREFIX/d8ctl" || die "cannot write $PREFIX/d8ctl (try --prefix \"\$HOME/.local/bin\")"
 say "Installed $PREFIX/d8ctl ($VERSION)"
+# d8: the short alias (d8ctl#5). Never clobber a d8 that is not ours.
+if [ -L "$PREFIX/d8" ] || [ ! -e "$PREFIX/d8" ]; then
+  ln -sf d8ctl "$PREFIX/d8" 2>/dev/null && say "Linked $PREFIX/d8 -> d8ctl" \
+    || say "Note: could not create the d8 alias in $PREFIX"
+else
+  say "Note: $PREFIX/d8 exists and is not a symlink; skipped the d8 alias"
+fi
 
 case ":$PATH:" in
   *":$PREFIX:"*) ;;
