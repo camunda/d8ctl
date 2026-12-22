@@ -1,3 +1,10 @@
+## [0.17.1](https://github.com/camunda/d8ctl/compare/v0.17.0...v0.17.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* avoid the segfault at exit under the SDK I/O thread ([#62](https://github.com/camunda/d8ctl/issues/62)) ([e7f71d1](https://github.com/camunda/d8ctl/commit/e7f71d1df3d63052a633fce8c7b2068d9f520f83)), closes [#60](https://github.com/camunda/d8ctl/issues/60)
+
 # [0.17.0](https://github.com/camunda/d8ctl/compare/v0.16.1...v0.17.0) (2026-12-22)
 
 
