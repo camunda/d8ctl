@@ -40,13 +40,17 @@ mkdir -p "$dir/home" "$dir/d8ctl" "$dir/c8ctl" "$dir/modeler"
 cat > "$dir/c8ctl/profiles.json" <<JSON
 {"profiles":[{"name":"wire","baseUrl":"$url/v2","headers":{"X-Wire-Profile":"from-profile","X-Foo":"profile"}}]}
 JSON
+# NO_PROXY keeps loopback off any proxy. On Windows the SDK uses WinHTTP, which
+# fails with "cannot bypass the proxy" when NO_PROXY is set, so leave it unset there.
+proxy_env=(NO_PROXY=127.0.0.1 no_proxy=127.0.0.1)
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) proxy_env=() ;; esac
 run() { # args... → d8ctl against the listener; prints its output on failure
   : > "$dir/requests.jsonl"
   if ! env -u CAMUNDA_DEFAULT_HEADERS -u CAMUNDA_REST_ADDRESS -u CAMUNDA_BASE_URL \
       -u CAMUNDA_AUTH_STRATEGY -u CAMUNDA_CLIENT_ID -u CAMUNDA_CLIENT_SECRET \
       -u CAMUNDA_CLIENT_AUTH_CLIENTID -u CAMUNDA_CLIENT_AUTH_CLIENTSECRET \
       -u CAMUNDA_USERNAME -u CAMUNDA_PASSWORD -u D8CTL_PROFILE \
-      CAMUNDA_AUTH_STRATEGY=NONE NO_PROXY=127.0.0.1 no_proxy=127.0.0.1 \
+      CAMUNDA_AUTH_STRATEGY=NONE ${proxy_env[@]+"${proxy_env[@]}"} \
       HOME="$dir/home" USERPROFILE="$dir/home" APPDATA="$dir/home" XDG_CONFIG_HOME="$dir/home" \
       D8CTL_CONFIG_DIR="$dir/d8ctl" C8CTL_DATA_DIR="$dir/c8ctl" C8CTL_MODELER_DIR="$dir/modeler" \
       ${extra_env[@]+"${extra_env[@]}"} "$bin" "$@" >"$dir/out" 2>&1; then
