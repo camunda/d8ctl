@@ -664,8 +664,13 @@ string install(string shell, string home, string envShell)
     if (shell == "fish")
     {
         mkdirRecurse(dirName(target));
+        import std.path : buildPath;
+
         write(target, "d8ctl completion fish | source\n");
-        return "wrote " ~ target ~ "\n";
+        // fish autoloads by command name: d8.fish lets the alias load on its own.
+        auto alias_ = buildPath(dirName(target), "d8.fish");
+        write(alias_, "d8ctl completion fish | source\n");
+        return "wrote " ~ target ~ " and " ~ alias_ ~ "\n";
     }
     if (exists(target) && readText(target).indexOf(marker) >= 0)
         return "already installed in " ~ target ~ "\n";
@@ -828,6 +833,7 @@ unittest
     install("bash", home, "");
     install("fish", home, "");
     assert(exists(buildPath(home, ".config", "fish", "completions", "d8ctl.fish")));
+    assert(exists(buildPath(home, ".config", "fish", "completions", "d8.fish")));
     assertThrown!UsageException(install("", home, ""));
     assertThrown!UsageException(install("powershell", home, ""));
 }
