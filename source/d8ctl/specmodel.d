@@ -1791,9 +1791,20 @@ private ModelIdempotency idempotencyOf(Spec spec, ref OpInfo op, const ref Model
                 if (lop !is null)
                     raw ~= itemsOf(lop.get("parameters"));
             }
-            foreach (i, p; raw)
+            // Operation entries override path-item ones with the same (in, name).
+            J[string] merged;
+            string[] order;
+            foreach (p; raw)
             {
                 auto r = resolveComponent(spec, p, "parameters", at ~ "/lookup");
+                const k = r.get("in").orS("") ~ "\0" ~ r.get("name").orS("");
+                if (k !in merged)
+                    order ~= k;
+                merged[k] = r;
+            }
+            foreach (k; order)
+            {
+                auto r = merged[k];
                 const loc = r.get("in").orS("");
                 if ((loc == "header" || loc == "cookie") && truthy(r.get("required")))
                     throw new SpecModelException("x-idempotency-key lookup " ~ m.lookup ~ " requires " ~ loc
@@ -3203,6 +3214,11 @@ unittest
           "properties": {"issue": {"type": "string"}}}}}}, "responses": {}}}}}`));
     buildCatalog(withLookup(`{"get": {"operationId": "getRun", "parameters": [` ~ keyParam ~ `, {"name": "X-Opt",
         "in": "header"}], "responses": {}}}`));
+    // An operation-level optional override of an inherited required header/cookie wins.
+    buildCatalog(withLookup(`{"parameters": [{"name": "X-Tenant", "in": "header", "required": true},
+          {"name": "s", "in": "cookie", "required": true}],
+        "get": {"operationId": "getRun", "parameters": [` ~ keyParam ~ `, {"name": "X-Tenant", "in": "header",
+          "required": false}, {"name": "s", "in": "cookie"}], "responses": {}}}`));
     // A key name declared both as a query parameter and a body field is ambiguous.
     assertThrown!SpecModelException(buildCatalog(`{"servers": [{"url": "http://h/api"}], "paths": {` ~ lookup ~ `,
         "/runs": {"post": {"operationId": "startRun", "x-idempotency-key": {"field": "issue", "lookup": "getRun"},
