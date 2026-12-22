@@ -335,7 +335,8 @@ private string selectorValue(const Command* c, string f, JSONValue body_, const 
     import std.array : split;
     import std.string : indexOf;
 
-    if (f.indexOf('.') < 0)
+    // Exact declared names first (a parameter or top-level body field may
+    // itself contain a dot), then a dotted walk into the body.
     {
         if (isPathParam(c, f))
         {
@@ -356,6 +357,14 @@ private string selectorValue(const Command* c, string f, JSONValue body_, const 
             }
             return null;
         }
+        if (body_.type == JSONType.object && f.indexOf('.') >= 0)
+            if (auto exact = f in body_.objectNoRef)
+            {
+                present = true;
+                if (exact.type == JSONType.string) return exact.str;
+                if (exact.type == JSONType.null_) return null;
+                return exact.toString;
+            }
     }
     JSONValue cur = body_;
     foreach (seg; f.split("."))
@@ -1049,6 +1058,14 @@ unittest
     assert(idempotencyKeyValue(c, parseJSON(`{"dispatch": {"idempotencyKey": 7}}`), null, null, null) == "7");
     assertThrown!UsageException(idempotencyKeyValue(c, parseJSON(`{"dispatch": {"idempotencyKey": null}}`),
         null, null, null));
+    // An exact name with a dot wins: a query parameter, then a top-level body key.
+    c.idempotency.fields = ["request.id"];
+    c.optionalQuery = ["request.id"];
+    assert(idempotencyKeyValue(c, JSONValue(null), ["request.id": "rq"], null, null, used) == "rq");
+    c.optionalQuery = null;
+    assert(idempotencyKeyValue(c, parseJSON(`{"request.id": "flat", "request": {"id": "n"}}`), null, null, null)
+        == "flat");
+    assert(idempotencyKeyValue(c, parseJSON(`{"request": {"id": "n"}}`), null, null, null) == "n");
     c.idempotency.fields = null;
 
     assert(isNotSentNetworkError("network error: Couldn't connect to server"));

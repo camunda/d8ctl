@@ -1957,7 +1957,9 @@ private ModelIdempotency idempotencyOf(Spec spec, ref OpInfo op, const ref Model
     const inputs = params ~ bodyNames;
     foreach (f; m.fields)
     {
-        const dot = f.indexOf('.');
+        // An exact declared input name wins over a dotted body path (a
+        // parameter may be named `request.id`); ambiguity is rejected below.
+        const dot = inputs.canFind(f) ? -1 : f.indexOf('.');
         if (dot >= 0)
         {
             // A dotted selector walks into the body (#64): its first segment
@@ -3431,6 +3433,16 @@ unittest
         == ["dispatch.idempotencyKey"]);
     assert(keyOf(buildCatalog(spec2(`{"field": ["dispatch.idempotencyKey", "pr"], "lookup": "getRun"}`))).fields
         == ["dispatch.idempotencyKey", "pr"]);
+    // An exact declared name containing a dot (a query parameter
+    // `request.id`) resolves as that input, not as a body path.
+    {
+        const q = `{"servers": [{"url": "http://h/api"}], "paths": {` ~ lookup ~ `,
+            "/runs": {"post": {"operationId": "startRun",
+            "x-idempotency-key": {"field": "request.id", "lookup": "getRun"},
+            "parameters": [{"name": "request.id", "in": "query", "schema": {"type": "string"}}],
+            "responses": {}}}}}`;
+        assert(keyOf(buildCatalog(q)).fields == ["request.id"]);
+    }
     // Invalid values fail closed at build time (strict).
     foreach (bad; [`[]`, `[""]`, `["pr", 1]`, `["pr", "pr"]`, `["pr", "nope"]`, `"nope.x"`, `"pr..x"`,
             `"dispatch."`, `{"a": 1}`])
