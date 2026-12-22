@@ -410,21 +410,26 @@ private Cand[] flagsFor(string[] prev, string[] pos, Dirs dirs)
             out_ ~= Cand("--fields=", "Select response fields: a,b.c");
         if (c.kind == "json" || c.kind == "text")
         {
-            import std.algorithm.searching : canFind;
+            import d8ctl.dispatch : declaresInput;
 
-            // A request input named `columns` owns --columns (#44).
-            bool taken = c.pathParams.canFind("columns") || c.requiredQuery.canFind("columns")
-                || c.optionalQuery.canFind("columns");
-            foreach (f; c.bodyFields)
-                taken = taken || f.name == "columns";
-            if (!taken)
+            // A named request input owns its flag (#44); path parameters are
+            // positional and own none. Its own candidate is listed above.
+            if (!declaresInput(c, "columns"))
                 out_ ~= Cand("--columns=", "Table columns for --output=table: a,b.c");
-            out_ ~= Cand("--table-columns=", "Table columns for --output=table (never a request input)");
+            if (!declaresInput(c, "table-columns"))
+                out_ ~= Cand("--table-columns=", "Table columns for --output=table: a,b.c");
         }
     }
     out_ ~= globalFlags.dup;
     out_ ~= configSwitches();
     return out_;
+}
+
+private bool declaresInputOf(const(Command)* c, string name)
+{
+    import d8ctl.dispatch : declaresInput;
+
+    return declaresInput(c, name);
 }
 
 /// Completion description of a query flag: its kind and documentation.
@@ -469,8 +474,12 @@ private Cand[] flagValues(string name, string[] prev, Dirs dirs, bool spaceForm)
     auto c = commandOf(prev, dirs);
     if (c is null)
         return null;
-    if (name == "fields" || name == "columns" || name == "table-columns")
-        return null; // comma lists: left to the user (see `--help`)
+    // Comma lists: left to the user (see `--help`) — unless a request input
+    // owns the name (#44): then its values complete below.
+    if (name == "fields")
+        return null;
+    if ((name == "columns" || name == "table-columns") && !declaresInputOf(c, name))
+        return null;
     foreach (ref p; c.params)
         if (p.name == name && p.location == "query")
         {

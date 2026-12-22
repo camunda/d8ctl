@@ -22,7 +22,7 @@ string rootHelp()
     buf.put("Usage:\n");
     buf.put("  d8ctl [--help [--json]] [--version] [--dry-run] [--order=resource|verb]\n");
     buf.put("        [--pretty|--compact] [--output=json|text|table] [--fields=a,b.c]\n"
-        ~ "        [--columns=a,b.c|--table-columns=a,b.c]\n");
+        ~ "        [--columns=a,b.c|--table-columns=a,b.c|--output=table:a,b.c]\n");
     buf.put("        [--profile=<name>] [--camunda-<key>=<value> …] cluster …\n");
     buf.put("  d8ctl profile list|show|add|use|remove …\n");
     buf.put("  d8ctl extension add|list|update|remove …\n");
@@ -294,7 +294,8 @@ string commandHelp(const Command* c)
         ~ "              --operator  --order=resource|verb  --profile=NAME\n"
         ~ "              --pretty|--compact  --output=json|text (errors)\n"
         ~ "              --output=table [--columns=a,b.c] (aligned table on stdout;\n"
-        ~ "              --table-columns=a,b.c when the operation has a `columns` input)\n");
+        ~ "              --table-columns=a,b.c when the operation has a `columns` input,\n"
+        ~ "              --output=table:a,b.c always)\n");
     return buf.data;
 }
 

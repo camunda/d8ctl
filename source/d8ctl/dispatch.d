@@ -67,19 +67,21 @@ string invoke(Transport client, const ref Result r, string headersJson = null, s
 
     // --columns (#44) is a table option unless the operation declares a
     // request input named `columns`: then the request input wins, so adding
-    // table output never breaks an existing operation; --table-columns is the
-    // spelling that never collides.
+    // table output never breaks an existing operation (--table-columns likewise);
+    // --output=table:a,b is the spelling that never collides.
     string[] columns = r.flags.tableColumns.dup;
-    if (r.flags.columnsRaw !is null)
+    foreach (sel; [["columns", r.flags.columnsRaw], ["table-columns", r.flags.tableColumnsRaw]])
     {
-        if (declaresInput(c, "columns"))
+        if (sel[1] is null)
+            continue;
+        if (declaresInput(c, sel[0]))
         {
-            if ("columns" in named)
-                throw new UsageException("'columns' was given twice.");
-            named["columns"] = r.flags.columnsRaw;
+            if (sel[0] in named)
+                throw new UsageException("'" ~ sel[0] ~ "' was given twice.");
+            named[sel[0]] = sel[1];
         }
         else
-            columns ~= splitColumns(r.flags.columnsRaw);
+            columns ~= splitColumns(sel[1], "--" ~ sel[0]);
     }
     string[] pathNames, pathValues;
     foreach (i, p; posNames[0 .. r.positionals.length])
@@ -151,7 +153,8 @@ string invoke(Transport client, const ref Result r, string headersJson = null, s
         throw new UsageException("--columns needs --output=table.");
     if (r.flags.table)
     {
-        if (c.kind != "json" && c.kind != "text")
+        // Known non-JSON (XML, octet-stream): fail before a write can land.
+        if ((c.kind != "json" && c.kind != "text") || c.nonJsonResponse)
             throw new UsageException("--output=table does not apply to " ~ c.operationId
                 ~ " (its response is " ~ c.kind ~ ", not JSON).");
         // --fields trims the response before rendering, so it could drop the
@@ -186,13 +189,11 @@ string invoke(Transport client, const ref Result r, string headersJson = null, s
         // A success response without a schema: render it if it is JSON.
         import d8ctl.output : renderTable;
         import std.json : JSONException, parseJSON;
-        import std.string : chomp;
-
         JSONValue parsed;
         try parsed = parseJSON(text);
         catch (JSONException)
             throw new UsageException("--output=table: the response of " ~ c.operationId ~ " is not JSON.");
-        return renderTable(parsed, c, columns, tableWidth).chomp;
+        return renderTable(parsed, c, columns, tableWidth);
     }
     auto payload = retrying!JSONValue(client, stats, c.method,
         () => client.requestJson(c.method, path, body_, query, server));
@@ -203,20 +204,21 @@ string invoke(Transport client, const ref Result r, string headersJson = null, s
     if (r.flags.table)
     {
         import d8ctl.output : renderTable;
-        import std.string : chomp;
 
-        return renderTable(out_, c, columns, tableWidth).chomp;
+        // The full table, final newline included: a last row of empty cells
+        // is a blank line that must survive (writeResult adds none).
+        return renderTable(out_, c, columns, tableWidth);
     }
     return formatJson(out_, pretty);
 }
 
-/// True when `c` takes a request input (path, query or top-level body
-/// field) called `name`.
-private bool declaresInput(const(Command)* c, string name)
+/// True when `c` takes a named request input (query or top-level body
+/// field) called `name`. Path parameters are positional: they own no flag.
+bool declaresInput(const(Command)* c, string name)
 {
     import std.algorithm.searching : canFind;
 
-    if (c.pathParams.canFind(name) || c.requiredQuery.canFind(name) || c.optionalQuery.canFind(name))
+    if (c.requiredQuery.canFind(name) || c.optionalQuery.canFind(name))
         return true;
     foreach (f; c.bodyFields)
         if (f.name == name)
@@ -225,18 +227,18 @@ private bool declaresInput(const(Command)* c, string name)
 }
 
 /// `--columns=a, b.c` split and trimmed; an empty entry is a usage error.
-private string[] splitColumns(string raw)
+private string[] splitColumns(string raw, string flag)
 {
     import std.algorithm.iteration : map;
     import std.array : array, split;
     import std.string : strip;
 
     if (!raw.strip.length)
-        throw new UsageException("--columns: empty column list");
+        throw new UsageException(flag ~ ": empty column list");
     auto cols = raw.split(",").map!(x => x.strip).array;
     foreach (col; cols)
         if (!col.length)
-            throw new UsageException("--columns: empty column name in '" ~ raw ~ "'");
+            throw new UsageException(flag ~ ": empty column name in '" ~ raw ~ "'");
     return cols;
 }
 

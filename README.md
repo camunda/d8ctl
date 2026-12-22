@@ -140,8 +140,11 @@ d8ctl is built for agents and scripts, so its output is a contract (#16):
   item fields. Lines are cut to the terminal width (`…`); piped output is not
   cut. Cells: strings bare, null empty, objects and arrays as compact JSON.
   Wide characters count two columns. `--fields` does not combine with it
-  (use `--columns`). When an operation has its own `columns` request input,
-  `--columns=` sets that input; use `--table-columns=` for the table.
+  (use `--columns`). When an operation has its own `columns` (or
+  `table-columns`) query or body input, that flag sets the input; use
+  `--output=table:a,b.c`, which no request input can own. Operations whose
+  success response is declared non-JSON (XML, binary) reject `--output=table`
+  before sending.
   Errors keep their usual format. Spec authors set the columns per operation:
 
   ```json

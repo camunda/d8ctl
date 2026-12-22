@@ -84,6 +84,10 @@ struct Command
     string[] tableColumns;
     /// Their headers (parallel; empty = the path itself).
     string[] tableHeaders;
+    /// `multi` targets: the whole envelope's fields (the row `--output=table` renders).
+    ResponseField[] tableFields;
+    /// The success response declares only non-JSON media: no `--output=table`.
+    bool nonJsonResponse;
 }
 
 /// A path or query parameter (d8ctl#39). `location` is `path` or `query`;
@@ -134,6 +138,8 @@ immutable Command[] catalog = [
         [ParamField("agentDefinitionKey", "path", "string", true, "The assigned key of the agent definition, which acts as a unique identifier for this agent definition.", null, "", "2251799813691958")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchAgentDefinitions",
@@ -161,6 +167,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "createAgentInstance",
@@ -188,6 +196,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getAgentInstance",
@@ -215,6 +225,8 @@ immutable Command[] catalog = [
         [ParamField("agentInstanceKey", "path", "string", true, "The key of the agent instance to retrieve.", null, "", "4503599627370496")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "updateAgentInstance",
@@ -242,6 +254,8 @@ immutable Command[] catalog = [
         [ParamField("agentInstanceKey", "path", "string", true, "The key of the agent instance to update.", null, "", "4503599627370496")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchAgentInstances",
@@ -269,6 +283,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchAgentInstanceHistory",
@@ -296,6 +312,8 @@ immutable Command[] catalog = [
         [ParamField("agentInstanceKey", "path", "string", true, "The key of the agent instance whose history to search.", null, "", "4503599627370496")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchAuditLogs",
@@ -323,6 +341,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getAuditLog",
@@ -350,6 +370,8 @@ immutable Command[] catalog = [
         [ParamField("auditLogKey", "path", "string", true, "The audit log key.", null, "", "22517998136843567")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getAuthentication",
@@ -377,6 +399,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchOwnAuthorizations",
@@ -404,6 +428,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "createAuthorization",
@@ -431,6 +457,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchAuthorizations",
@@ -458,6 +486,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getAuthorization",
@@ -485,6 +515,8 @@ immutable Command[] catalog = [
         [ParamField("authorizationKey", "path", "string", true, "The key of the authorization to get.", null, "", "2251799813684332")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "updateAuthorization",
@@ -512,6 +544,8 @@ immutable Command[] catalog = [
         [ParamField("authorizationKey", "path", "string", true, "The key of the authorization to delete.", null, "", "2251799813684332")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "deleteAuthorization",
@@ -539,6 +573,8 @@ immutable Command[] catalog = [
         [ParamField("authorizationKey", "path", "string", true, "The key of the authorization to delete.", null, "", "2251799813684332")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "listRuntimeBackups",
@@ -566,6 +602,8 @@ immutable Command[] catalog = [
         [ParamField("prefix", "query", "string", false, "A prefix that backup ids must match, ending in a single '*'. If omitted, all backups are returned.", null, "", "17567*")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "takeRuntimeBackup",
@@ -593,6 +631,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getRuntimeBackupState",
@@ -620,6 +660,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        [ResponseField("checkpointStates", "array", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)]), ResponseField("backupStates", "array", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("firstLogPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)]), ResponseField("ranges", "array", [ResponseField("partitionId", "integer", null), ResponseField("start", "object", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("firstLogPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)]), ResponseField("end", "object", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("firstLogPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)])])],
+        false,
     ),
     Command(
         "deleteRuntimeBackupState",
@@ -647,6 +689,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "syncRuntimeBackupState",
@@ -674,6 +718,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        [ResponseField("checkpointStates", "array", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)]), ResponseField("backupStates", "array", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("firstLogPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)]), ResponseField("ranges", "array", [ResponseField("partitionId", "integer", null), ResponseField("start", "object", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("firstLogPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)]), ResponseField("end", "object", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("firstLogPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)])])],
+        false,
     ),
     Command(
         "getRuntimeBackup",
@@ -701,6 +747,8 @@ immutable Command[] catalog = [
         [ParamField("backupId", "path", "integer", true, "The id of the backup.", null, "", "1")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "deleteRuntimeBackup",
@@ -728,6 +776,8 @@ immutable Command[] catalog = [
         [ParamField("backupId", "path", "integer", true, "The id of the backup.", null, "", "1")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "listHistoryBackups",
@@ -755,6 +805,8 @@ immutable Command[] catalog = [
         [ParamField("prefix", "query", "string", false, "A prefix that backup ids must match, ending in a single '*'. If omitted, all backups are returned.", null, "", "17567*"), ParamField("verbose", "query", "boolean", false, "Whether to ask the secondary storage for snapshot-level detail. Setting this to `false` makes the query cheaper, but the store then reports neither snapshot state nor start time, so both the per-snapshot `details` and the aggregated `state` are incomplete and the listing order is unspecified.", null, "true", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "takeHistoryBackup",
@@ -782,6 +834,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getHistoryBackup",
@@ -809,6 +863,8 @@ immutable Command[] catalog = [
         [ParamField("backupId", "path", "integer", true, "The id of the backup.", null, "", "1")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "deleteHistoryBackup",
@@ -836,6 +892,8 @@ immutable Command[] catalog = [
         [ParamField("backupId", "path", "integer", true, "The id of the backup.", null, "", "1")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchBatchOperationItems",
@@ -863,6 +921,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchBatchOperations",
@@ -890,6 +950,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getBatchOperation",
@@ -917,6 +979,8 @@ immutable Command[] catalog = [
         [ParamField("batchOperationKey", "path", "string", true, "The key (or operate legacy ID) of the batch operation.", null, "", "2251799813684321")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "cancelBatchOperation",
@@ -944,6 +1008,8 @@ immutable Command[] catalog = [
         [ParamField("batchOperationKey", "path", "string", true, "The key (or operate legacy ID) of the batch operation.", null, "", "2251799813684321")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "resumeBatchOperation",
@@ -971,6 +1037,8 @@ immutable Command[] catalog = [
         [ParamField("batchOperationKey", "path", "string", true, "The key (or operate legacy ID) of the batch operation.", null, "", "2251799813684321")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "suspendBatchOperation",
@@ -998,6 +1066,8 @@ immutable Command[] catalog = [
         [ParamField("batchOperationKey", "path", "string", true, "The key (or operate legacy ID) of the batch operation.", null, "", "2251799813684321")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getClock",
@@ -1025,6 +1095,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "pinClock",
@@ -1052,6 +1124,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "addClock",
@@ -1079,6 +1153,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "resetClock",
@@ -1106,6 +1182,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "createGlobalClusterVariable",
@@ -1133,6 +1211,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getGlobalClusterVariable",
@@ -1160,6 +1240,8 @@ immutable Command[] catalog = [
         [ParamField("name", "path", "string", true, "The name of the cluster variable", null, "", "feature-flag-checkout")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "updateGlobalClusterVariable",
@@ -1187,6 +1269,8 @@ immutable Command[] catalog = [
         [ParamField("name", "path", "string", true, "The name of the cluster variable", null, "", "feature-flag-checkout")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "deleteGlobalClusterVariable",
@@ -1214,6 +1298,8 @@ immutable Command[] catalog = [
         [ParamField("name", "path", "string", true, "The name of the cluster variable", null, "", "feature-flag-checkout")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchClusterVariables",
@@ -1241,6 +1327,8 @@ immutable Command[] catalog = [
         [ParamField("truncateValues", "query", "boolean", false, "When true (default), long variable values in the response are truncated. When false, full variable values are returned.", null, "", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "createTenantClusterVariable",
@@ -1268,6 +1356,8 @@ immutable Command[] catalog = [
         [ParamField("tenantId", "path", "string", true, "The tenant ID", null, "", "customer-service")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getTenantClusterVariable",
@@ -1295,6 +1385,8 @@ immutable Command[] catalog = [
         [ParamField("tenantId", "path", "string", true, "The tenant ID", null, "", "customer-service"), ParamField("name", "path", "string", true, "The name of the cluster variable", null, "", "feature-flag-checkout")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "updateTenantClusterVariable",
@@ -1322,6 +1414,8 @@ immutable Command[] catalog = [
         [ParamField("tenantId", "path", "string", true, "The tenant ID", null, "", "customer-service"), ParamField("name", "path", "string", true, "The name of the cluster variable", null, "", "feature-flag-checkout")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "deleteTenantClusterVariable",
@@ -1349,6 +1443,8 @@ immutable Command[] catalog = [
         [ParamField("tenantId", "path", "string", true, "The tenant ID", null, "", "customer-service"), ParamField("name", "path", "string", true, "The name of the cluster variable", null, "", "feature-flag-checkout")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "evaluateConditionals",
@@ -1376,6 +1472,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchCorrelatedMessageSubscriptions",
@@ -1403,6 +1501,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "evaluateDecision",
@@ -1430,6 +1530,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchDecisionDefinitions",
@@ -1457,6 +1559,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getDecisionDefinition",
@@ -1484,6 +1588,8 @@ immutable Command[] catalog = [
         [ParamField("decisionDefinitionKey", "path", "string", true, "The assigned key of the decision definition, which acts as a unique identifier for this decision.", null, "", "2251799813326547")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getDecisionDefinitionXML",
@@ -1511,6 +1617,8 @@ immutable Command[] catalog = [
         [ParamField("decisionDefinitionKey", "path", "string", true, "The assigned key of the decision definition, which acts as a unique identifier for this decision.", null, "", "2251799813326547")],
         null,
         null,
+        null,
+        true,
     ),
     Command(
         "searchDecisionInstances",
@@ -1538,6 +1646,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getDecisionInstance",
@@ -1565,6 +1675,8 @@ immutable Command[] catalog = [
         [ParamField("decisionEvaluationInstanceKey", "path", "string", true, "The assigned key of the decision instance, which acts as a unique identifier for this decision instance.", null, "", "2251799813684367-1")],
         null,
         null,
+        [ResponseField("businessId", "string", null), ResponseField("decisionDefinitionId", "string", null), ResponseField("decisionDefinitionKey", "string", null), ResponseField("decisionDefinitionName", "string", null), ResponseField("decisionDefinitionType", "string", null), ResponseField("decisionDefinitionVersion", "integer", null), ResponseField("decisionEvaluationInstanceKey", "string", null), ResponseField("decisionEvaluationKey", "string", null), ResponseField("elementInstanceKey", "string", null), ResponseField("evaluationDate", "string", null), ResponseField("evaluationFailure", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("result", "string", null), ResponseField("rootDecisionDefinitionKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("state", "string", null), ResponseField("storageOrdinal", "integer", null), ResponseField("tenantId", "string", null), ResponseField("evaluatedInputs", "array", [ResponseField("inputId", "string", null), ResponseField("inputName", "string", null), ResponseField("inputValue", "string", null)]), ResponseField("matchedRules", "array", [ResponseField("ruleId", "string", null), ResponseField("ruleIndex", "integer", null), ResponseField("evaluatedOutputs", "array", [ResponseField("outputId", "string", null), ResponseField("outputName", "string", null), ResponseField("outputValue", "string", null), ResponseField("ruleId", "string", null), ResponseField("ruleIndex", "integer", null)])])],
+        false,
     ),
     Command(
         "deleteDecisionInstance",
@@ -1592,6 +1704,8 @@ immutable Command[] catalog = [
         [ParamField("decisionEvaluationKey", "path", "string", true, "The key of the decision evaluation to delete.", null, "", "2251792362345323")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "deleteDecisionInstancesBatchOperation",
@@ -1619,6 +1733,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchDecisionRequirements",
@@ -1646,6 +1762,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getDecisionRequirements",
@@ -1673,6 +1791,8 @@ immutable Command[] catalog = [
         [ParamField("decisionRequirementsKey", "path", "string", true, "The assigned key of the decision requirements, which acts as a unique identifier for this decision requirements.", null, "", "2251799813683346")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getDecisionRequirementsXML",
@@ -1700,6 +1820,8 @@ immutable Command[] catalog = [
         [ParamField("decisionRequirementsKey", "path", "string", true, "The assigned key of the decision requirements, which acts as a unique identifier for this decision.", null, "", "2251799813683346")],
         null,
         null,
+        null,
+        true,
     ),
     Command(
         "createDeployment",
@@ -1727,6 +1849,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "createDocument",
@@ -1754,6 +1878,8 @@ immutable Command[] catalog = [
         [ParamField("storeId", "query", "string", false, "The ID of the document store to upload the documents to. Currently, only a single document store is supported per cluster. However, this attribute is included to allow for potential future support of multiple document stores.", null, "", ""), ParamField("documentId", "query", "string", false, "The ID of the document to upload. If not provided, a new ID will be generated. Specifying an existing ID will result in an error if the document already exists.", null, "", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "createDocuments",
@@ -1781,6 +1907,8 @@ immutable Command[] catalog = [
         [ParamField("storeId", "query", "string", false, "The ID of the document store to upload the documents to. Currently, only a single document store is supported per cluster. However, this attribute is included to allow for potential future support of multiple document stores.", null, "", "")],
         null,
         null,
+        [ResponseField("failedDocuments", "array", [ResponseField("fileName", "string", null), ResponseField("status", "integer", null), ResponseField("title", "string", null), ResponseField("detail", "string", null)]), ResponseField("createdDocuments", "array", [ResponseField("camunda.document.type", "string", null), ResponseField("storeId", "string", null), ResponseField("documentId", "string", null), ResponseField("contentHash", "string", null), ResponseField("metadata", "object", [ResponseField("contentType", "string", null), ResponseField("fileName", "string", null), ResponseField("expiresAt", "string", null), ResponseField("size", "integer", null), ResponseField("processDefinitionId", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("customProperties", "object", null)])])],
+        false,
     ),
     Command(
         "getDocument",
@@ -1808,6 +1936,8 @@ immutable Command[] catalog = [
         [ParamField("documentId", "path", "string", true, "The ID of the document to download.", null, "", ""), ParamField("storeId", "query", "string", false, "The ID of the document store to download the document from.", null, "", ""), ParamField("contentHash", "query", "string", false, "The hash of the document content that was computed by the document store during upload. The hash is part of the document reference that is returned when uploading a document. If the client fails to provide the correct hash, the request will be rejected.", null, "", "")],
         null,
         null,
+        null,
+        true,
     ),
     Command(
         "deleteDocument",
@@ -1835,6 +1965,8 @@ immutable Command[] catalog = [
         [ParamField("documentId", "path", "string", true, "The ID of the document to delete.", null, "", ""), ParamField("storeId", "query", "string", false, "The ID of the document store to delete the document from.", null, "", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "createDocumentLink",
@@ -1862,6 +1994,8 @@ immutable Command[] catalog = [
         [ParamField("documentId", "path", "string", true, "The ID of the document to link.", null, "", ""), ParamField("storeId", "query", "string", false, "The ID of the document store where the document is located.", null, "", ""), ParamField("contentHash", "query", "string", false, "The hash of the document content that was computed by the document store during upload. The hash is part of the document reference that is returned when uploading a document. If the client fails to provide the correct hash, the request will be rejected.", null, "", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "activateAdHocSubProcessActivities",
@@ -1889,6 +2023,8 @@ immutable Command[] catalog = [
         [ParamField("adHocSubProcessInstanceKey", "path", "string", true, "The key of the ad-hoc sub-process instance that contains the activities.", null, "", "2251799813686789")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchElementInstanceWaitStates",
@@ -1916,6 +2052,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchElementInstances",
@@ -1943,6 +2081,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getElementInstance",
@@ -1970,6 +2110,8 @@ immutable Command[] catalog = [
         [ParamField("elementInstanceKey", "path", "string", true, "The assigned key of the element instance, which acts as a unique identifier for this element instance.", null, "", "2251799813686789")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchElementInstanceIncidents",
@@ -1997,6 +2139,8 @@ immutable Command[] catalog = [
         [ParamField("elementInstanceKey", "path", "string", true, "The unique key of the element instance to search incidents for.", null, "", "2251799813686789")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "createElementInstanceVariables",
@@ -2024,6 +2168,8 @@ immutable Command[] catalog = [
         [ParamField("elementInstanceKey", "path", "string", true, "The key of the element instance to update the variables for. This can be the process instance key (as obtained during instance creation), or a given element, such as a service task (see the `elementInstanceKey` on the job message).", null, "", "2251799813686789")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getExportingStatus",
@@ -2051,6 +2197,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "pauseExporting",
@@ -2078,6 +2226,8 @@ immutable Command[] catalog = [
         [ParamField("soft", "query", "boolean", false, "If true, soft-pauses exporting instead of a hard pause.", null, "false", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "resumeExporting",
@@ -2105,6 +2255,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "evaluateExpression",
@@ -2132,6 +2284,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        [ResponseField("expression", "string", null), ResponseField("result", "json", null), ResponseField("warnings", "array", [ResponseField("message", "string", null)]), ResponseField("referencedSecrets", "array", [ResponseField("storeId", "string", null), ResponseField("secretName", "string", null)])],
+        false,
     ),
     Command(
         "getFormByKey",
@@ -2159,6 +2313,8 @@ immutable Command[] catalog = [
         [ParamField("formKey", "path", "string", true, "The form key.", null, "", "2251799813684365")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "createGlobalTaskListener",
@@ -2186,6 +2342,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getGlobalTaskListener",
@@ -2213,6 +2371,8 @@ immutable Command[] catalog = [
         [ParamField("id", "path", "string", true, "The id of the global user task listener.", null, "", "GlobalListener_1")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "updateGlobalTaskListener",
@@ -2240,6 +2400,8 @@ immutable Command[] catalog = [
         [ParamField("id", "path", "string", true, "The id of the global user task listener to update.", null, "", "GlobalListener_1")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "deleteGlobalTaskListener",
@@ -2267,6 +2429,8 @@ immutable Command[] catalog = [
         [ParamField("id", "path", "string", true, "The id of the global user task listener to delete.", null, "", "GlobalListener_1")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchGlobalTaskListeners",
@@ -2294,6 +2458,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "createGroup",
@@ -2321,6 +2487,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchGroups",
@@ -2348,6 +2516,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getGroup",
@@ -2375,6 +2545,8 @@ immutable Command[] catalog = [
         [ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "updateGroup",
@@ -2402,6 +2574,8 @@ immutable Command[] catalog = [
         [ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "deleteGroup",
@@ -2429,6 +2603,8 @@ immutable Command[] catalog = [
         [ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchClientsForGroup",
@@ -2456,6 +2632,8 @@ immutable Command[] catalog = [
         [ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "assignClientToGroup",
@@ -2483,6 +2661,8 @@ immutable Command[] catalog = [
         [ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering"), ParamField("clientId", "path", "string", true, "The client ID.", null, "", "my-application")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "unassignClientFromGroup",
@@ -2510,6 +2690,8 @@ immutable Command[] catalog = [
         [ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering"), ParamField("clientId", "path", "string", true, "The client ID.", null, "", "my-application")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchMappingRulesForGroup",
@@ -2537,6 +2719,8 @@ immutable Command[] catalog = [
         [ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "assignMappingRuleToGroup",
@@ -2564,6 +2748,8 @@ immutable Command[] catalog = [
         [ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering"), ParamField("mappingRuleId", "path", "string", true, "The mapping rule ID.", null, "", "my-mapping-rule")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "unassignMappingRuleFromGroup",
@@ -2591,6 +2777,8 @@ immutable Command[] catalog = [
         [ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering"), ParamField("mappingRuleId", "path", "string", true, "The mapping rule ID.", null, "", "my-mapping-rule")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchRolesForGroup",
@@ -2618,6 +2806,8 @@ immutable Command[] catalog = [
         [ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchUsersForGroup",
@@ -2645,6 +2835,8 @@ immutable Command[] catalog = [
         [ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "assignUserToGroup",
@@ -2672,6 +2864,8 @@ immutable Command[] catalog = [
         [ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering"), ParamField("username", "path", "string", true, "The user username.", null, "", "swillis")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "unassignUserFromGroup",
@@ -2699,6 +2893,8 @@ immutable Command[] catalog = [
         [ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering"), ParamField("username", "path", "string", true, "The user username.", null, "", "swillis")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchIncidents",
@@ -2726,6 +2922,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getIncident",
@@ -2753,6 +2951,8 @@ immutable Command[] catalog = [
         [ParamField("incidentKey", "path", "string", true, "The assigned key of the incident, which acts as a unique identifier for this incident.", null, "", "2251799813689432")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "resolveIncident",
@@ -2780,6 +2980,8 @@ immutable Command[] catalog = [
         [ParamField("incidentKey", "path", "string", true, "Key of the incident to resolve.", null, "", "2251799813689432")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getProcessInstanceStatisticsByDefinition",
@@ -2807,6 +3009,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getProcessInstanceStatisticsByError",
@@ -2834,6 +3038,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "activateJobs",
@@ -2861,6 +3067,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchJobs",
@@ -2888,6 +3096,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "updateJob",
@@ -2915,6 +3125,8 @@ immutable Command[] catalog = [
         [ParamField("jobKey", "path", "string", true, "The key of the job to update.", null, "", "2251799813653498")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "completeJob",
@@ -2942,6 +3154,8 @@ immutable Command[] catalog = [
         [ParamField("jobKey", "path", "string", true, "The key of the job to complete.", null, "", "2251799813653498")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "throwJobError",
@@ -2969,6 +3183,8 @@ immutable Command[] catalog = [
         [ParamField("jobKey", "path", "string", true, "The key of the job.", null, "", "2251799813653498")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "failJob",
@@ -2996,6 +3212,8 @@ immutable Command[] catalog = [
         [ParamField("jobKey", "path", "string", true, "The key of the job to fail.", null, "", "2251799813653498")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "updateJobsBatchOperation",
@@ -3023,6 +3241,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getGlobalJobStatistics",
@@ -3050,6 +3270,8 @@ immutable Command[] catalog = [
         [ParamField("from", "query", "string", true, "Start of the time window to filter metrics. ISO 8601 date-time format.", null, "", "2024-07-28T15:51:28.071Z"), ParamField("to", "query", "string", true, "End of the time window to filter metrics. ISO 8601 date-time format.", null, "", "2024-07-29T15:51:28.071Z"), ParamField("jobType", "query", "string", false, "Optional job type to limit the aggregation to a single job type.", null, "", "fetch-customer-data")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getJobTypeStatistics",
@@ -3077,6 +3299,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getJobWorkerStatistics",
@@ -3104,6 +3328,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getJobTimeSeriesStatistics",
@@ -3131,6 +3357,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getJobErrorStatistics",
@@ -3158,6 +3386,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getLicense",
@@ -3185,6 +3415,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "createMappingRule",
@@ -3212,6 +3444,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchMappingRule",
@@ -3239,6 +3473,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getMappingRule",
@@ -3266,6 +3502,8 @@ immutable Command[] catalog = [
         [ParamField("mappingRuleId", "path", "string", true, "The ID of the mapping rule to get.", null, "", "my-mapping-rule")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "updateMappingRule",
@@ -3293,6 +3531,8 @@ immutable Command[] catalog = [
         [ParamField("mappingRuleId", "path", "string", true, "The ID of the mapping rule to update.", null, "", "my-mapping-rule")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "deleteMappingRule",
@@ -3320,6 +3560,8 @@ immutable Command[] catalog = [
         [ParamField("mappingRuleId", "path", "string", true, "The ID of the mapping rule to delete.", null, "", "my-mapping-rule")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchMessageSubscriptions",
@@ -3347,6 +3589,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "correlateMessage",
@@ -3374,6 +3618,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "publishMessage",
@@ -3401,6 +3647,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "createProbe",
@@ -3428,6 +3676,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "activateProbes",
@@ -3455,6 +3705,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "answerProbe",
@@ -3482,6 +3734,8 @@ immutable Command[] catalog = [
         [ParamField("probeKey", "path", "string", true, "The key of the probe to answer.", null, "", "2251799813685464")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "resumeProcessDefinitions",
@@ -3509,6 +3763,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchProcessDefinitions",
@@ -3536,6 +3792,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getProcessDefinitionMessageSubscriptionStatistics",
@@ -3563,6 +3821,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getProcessDefinitionInstanceStatistics",
@@ -3590,6 +3850,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "suspendProcessDefinitions",
@@ -3617,6 +3879,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getProcessDefinition",
@@ -3644,6 +3908,8 @@ immutable Command[] catalog = [
         [ParamField("processDefinitionKey", "path", "string", true, "The assigned key of the process definition, which acts as a unique identifier for this process definition.", null, "", "2251799813686749")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getStartProcessForm",
@@ -3671,6 +3937,8 @@ immutable Command[] catalog = [
         [ParamField("processDefinitionKey", "path", "string", true, "The process key.", null, "", "2251799813686749")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getProcessDefinitionStatistics",
@@ -3698,6 +3966,8 @@ immutable Command[] catalog = [
         [ParamField("processDefinitionKey", "path", "string", true, "The assigned key of the process definition, which acts as a unique identifier for this process definition.", null, "", "2251799813686749")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchProcessDefinitionVariableNames",
@@ -3725,6 +3995,8 @@ immutable Command[] catalog = [
         [ParamField("processDefinitionKey", "path", "string", true, "The assigned key of the process definition, which acts as a unique identifier for this process definition.", null, "", "2251799813686749")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getProcessDefinitionXML",
@@ -3752,6 +4024,8 @@ immutable Command[] catalog = [
         [ParamField("processDefinitionKey", "path", "string", true, "The assigned key of the process definition, which acts as a unique identifier for this process definition.", null, "", "2251799813686749")],
         null,
         null,
+        null,
+        true,
     ),
     Command(
         "getProcessDefinitionInstanceVersionStatistics",
@@ -3779,6 +4053,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "createProcessInstance",
@@ -3806,6 +4082,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "cancelProcessInstancesBatchOperation",
@@ -3833,6 +4111,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "deleteProcessInstancesBatchOperation",
@@ -3860,6 +4140,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "resolveIncidentsBatchOperation",
@@ -3887,6 +4169,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "migrateProcessInstancesBatchOperation",
@@ -3914,6 +4198,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "modifyProcessInstancesBatchOperation",
@@ -3941,6 +4227,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "resumeProcessInstancesBatchOperation",
@@ -3968,6 +4256,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchProcessInstances",
@@ -3995,6 +4285,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "suspendProcessInstancesBatchOperation",
@@ -4022,6 +4314,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getProcessInstance",
@@ -4049,6 +4343,8 @@ immutable Command[] catalog = [
         [ParamField("processInstanceKey", "path", "string", true, "The process instance key.", null, "", "2251799813690746")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "assignProcessInstanceBusinessId",
@@ -4076,6 +4372,8 @@ immutable Command[] catalog = [
         [ParamField("processInstanceKey", "path", "string", true, "The key of the process instance to assign the business id to.", null, "", "2251799813690746")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getProcessInstanceCallHierarchy",
@@ -4103,6 +4401,8 @@ immutable Command[] catalog = [
         [ParamField("processInstanceKey", "path", "string", true, "The key of the process instance to fetch the hierarchy for.", null, "", "2251799813690746")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "cancelProcessInstance",
@@ -4130,6 +4430,8 @@ immutable Command[] catalog = [
         [ParamField("processInstanceKey", "path", "string", true, "The key of the process instance to cancel.", null, "", "2251799813690746")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "deleteProcessInstance",
@@ -4157,6 +4459,8 @@ immutable Command[] catalog = [
         [ParamField("processInstanceKey", "path", "string", true, "The key of the process instance to delete.", null, "", "2251799813690746")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "resolveProcessInstanceIncidents",
@@ -4184,6 +4488,8 @@ immutable Command[] catalog = [
         [ParamField("processInstanceKey", "path", "string", true, "The key of the process instance to resolve incidents for.", null, "", "2251799813690746")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchProcessInstanceIncidents",
@@ -4211,6 +4517,8 @@ immutable Command[] catalog = [
         [ParamField("processInstanceKey", "path", "string", true, "The assigned key of the process instance, which acts as a unique identifier for this process instance.", null, "", "2251799813690746")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "migrateProcessInstance",
@@ -4238,6 +4546,8 @@ immutable Command[] catalog = [
         [ParamField("processInstanceKey", "path", "string", true, "The key of the process instance that should be migrated.", null, "", "2251799813690746")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "modifyProcessInstance",
@@ -4265,6 +4575,8 @@ immutable Command[] catalog = [
         [ParamField("processInstanceKey", "path", "string", true, "The key of the process instance that should be modified.", null, "", "2251799813690746")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "resumeProcessInstance",
@@ -4292,6 +4604,8 @@ immutable Command[] catalog = [
         [ParamField("processInstanceKey", "path", "string", true, "The key of the process instance to resume.", null, "", "2251799813690746")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getProcessInstanceSequenceFlows",
@@ -4319,6 +4633,8 @@ immutable Command[] catalog = [
         [ParamField("processInstanceKey", "path", "string", true, "The assigned key of the process instance, which acts as a unique identifier for this process instance.", null, "", "2251799813690746")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getProcessInstanceStatistics",
@@ -4346,6 +4662,8 @@ immutable Command[] catalog = [
         [ParamField("processInstanceKey", "path", "string", true, "The assigned key of the process instance, which acts as a unique identifier for this process instance.", null, "", "2251799813690746")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getProcessInstanceWaitStateStatistics",
@@ -4373,6 +4691,8 @@ immutable Command[] catalog = [
         [ParamField("processInstanceKey", "path", "string", true, "The assigned key of the process instance, which acts as a unique identifier for this process instance.", null, "", "2251799813690746")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "suspendProcessInstance",
@@ -4400,6 +4720,8 @@ immutable Command[] catalog = [
         [ParamField("processInstanceKey", "path", "string", true, "The key of the process instance to suspend.", null, "", "2251799813690746")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchResources",
@@ -4427,6 +4749,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getResource",
@@ -4454,6 +4778,8 @@ immutable Command[] catalog = [
         [ParamField("resourceKey", "path", "string", true, "The unique key identifying the resource.", null, "", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getResourceContent",
@@ -4481,6 +4807,8 @@ immutable Command[] catalog = [
         [ParamField("resourceKey", "path", "string", true, "The unique key identifying the RPA resource.", null, "", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getResourceContentBinary",
@@ -4508,6 +4836,8 @@ immutable Command[] catalog = [
         [ParamField("resourceKey", "path", "string", true, "The unique key identifying the resource.", null, "", "")],
         null,
         null,
+        null,
+        true,
     ),
     Command(
         "deleteResource",
@@ -4535,6 +4865,8 @@ immutable Command[] catalog = [
         [ParamField("resourceKey", "path", "string", true, "The key of the resource to delete. This can be the key of a process definition, the key of a decision requirements definition or the key of a form definition", null, "", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "createRole",
@@ -4562,6 +4894,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchRoles",
@@ -4589,6 +4923,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getRole",
@@ -4616,6 +4952,8 @@ immutable Command[] catalog = [
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "updateRole",
@@ -4643,6 +4981,8 @@ immutable Command[] catalog = [
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "deleteRole",
@@ -4670,6 +5010,8 @@ immutable Command[] catalog = [
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchClientsForRole",
@@ -4697,6 +5039,8 @@ immutable Command[] catalog = [
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "assignRoleToClient",
@@ -4724,6 +5068,8 @@ immutable Command[] catalog = [
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin"), ParamField("clientId", "path", "string", true, "The client ID.", null, "", "my-application")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "unassignRoleFromClient",
@@ -4751,6 +5097,8 @@ immutable Command[] catalog = [
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin"), ParamField("clientId", "path", "string", true, "The client ID.", null, "", "my-application")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchGroupsForRole",
@@ -4778,6 +5126,8 @@ immutable Command[] catalog = [
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "assignRoleToGroup",
@@ -4805,6 +5155,8 @@ immutable Command[] catalog = [
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin"), ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "unassignRoleFromGroup",
@@ -4832,6 +5184,8 @@ immutable Command[] catalog = [
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin"), ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchMappingRulesForRole",
@@ -4859,6 +5213,8 @@ immutable Command[] catalog = [
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "assignRoleToMappingRule",
@@ -4886,6 +5242,8 @@ immutable Command[] catalog = [
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin"), ParamField("mappingRuleId", "path", "string", true, "The mapping rule ID.", null, "", "my-mapping-rule")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "unassignRoleFromMappingRule",
@@ -4913,6 +5271,8 @@ immutable Command[] catalog = [
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin"), ParamField("mappingRuleId", "path", "string", true, "The mapping rule ID.", null, "", "my-mapping-rule")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchUsersForRole",
@@ -4940,6 +5300,8 @@ immutable Command[] catalog = [
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "assignRoleToUser",
@@ -4967,6 +5329,8 @@ immutable Command[] catalog = [
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin"), ParamField("username", "path", "string", true, "The user username.", null, "", "swillis")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "unassignRoleFromUser",
@@ -4994,6 +5358,8 @@ immutable Command[] catalog = [
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin"), ParamField("username", "path", "string", true, "The user username.", null, "", "swillis")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "resolveSecrets",
@@ -5021,6 +5387,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        [ResponseField("resolved", "array", [ResponseField("reference", "string", null), ResponseField("value", "string", null)]), ResponseField("errors", "array", [ResponseField("reference", "string", null), ResponseField("code", "string", null), ResponseField("message", "string", null)])],
+        false,
     ),
     Command(
         "listSecrets",
@@ -5048,6 +5416,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "createAdminUser",
@@ -5075,6 +5445,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "broadcastSignal",
@@ -5102,6 +5474,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getStatus",
@@ -5129,6 +5503,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getUsageMetrics",
@@ -5156,6 +5532,8 @@ immutable Command[] catalog = [
         [ParamField("startTime", "query", "string", true, "The start date for usage metrics, including this date. Value in ISO 8601 format.", null, "", "2025-06-07T13:14:15Z"), ParamField("endTime", "query", "string", true, "The end date for usage metrics, including this date. Value in ISO 8601 format.", null, "", "2025-06-07T13:14:15Z"), ParamField("tenantId", "query", "string", false, "Restrict results to a specific tenant ID. If not provided, results for all tenants are returned.", null, "", "customer-service"), ParamField("withTenants", "query", "boolean", false, "Whether to return tenant metrics in addition to the total metrics or not. Default false.", null, "false", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getSystemConfiguration",
@@ -5183,6 +5561,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "createTenant",
@@ -5210,6 +5590,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchTenants",
@@ -5237,6 +5619,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getTenant",
@@ -5264,6 +5648,8 @@ immutable Command[] catalog = [
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "updateTenant",
@@ -5291,6 +5677,8 @@ immutable Command[] catalog = [
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "deleteTenant",
@@ -5318,6 +5706,8 @@ immutable Command[] catalog = [
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchClientsForTenant",
@@ -5345,6 +5735,8 @@ immutable Command[] catalog = [
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "assignClientToTenant",
@@ -5372,6 +5764,8 @@ immutable Command[] catalog = [
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service"), ParamField("clientId", "path", "string", true, "The unique identifier of the application.", null, "", "my-application")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "unassignClientFromTenant",
@@ -5399,6 +5793,8 @@ immutable Command[] catalog = [
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service"), ParamField("clientId", "path", "string", true, "The unique identifier of the application.", null, "", "my-application")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchGroupIdsForTenant",
@@ -5426,6 +5822,8 @@ immutable Command[] catalog = [
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "assignGroupToTenant",
@@ -5453,6 +5851,8 @@ immutable Command[] catalog = [
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service"), ParamField("groupId", "path", "string", true, "The unique identifier of the group.", null, "", "engineering")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "unassignGroupFromTenant",
@@ -5480,6 +5880,8 @@ immutable Command[] catalog = [
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service"), ParamField("groupId", "path", "string", true, "The unique identifier of the group.", null, "", "engineering")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchMappingRulesForTenant",
@@ -5507,6 +5909,8 @@ immutable Command[] catalog = [
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "assignMappingRuleToTenant",
@@ -5534,6 +5938,8 @@ immutable Command[] catalog = [
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service"), ParamField("mappingRuleId", "path", "string", true, "The unique identifier of the mapping rule.", null, "", "my-mapping-rule")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "unassignMappingRuleFromTenant",
@@ -5561,6 +5967,8 @@ immutable Command[] catalog = [
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service"), ParamField("mappingRuleId", "path", "string", true, "The unique identifier of the mapping rule.", null, "", "my-mapping-rule")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchRolesForTenant",
@@ -5588,6 +5996,8 @@ immutable Command[] catalog = [
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "assignRoleToTenant",
@@ -5615,6 +6025,8 @@ immutable Command[] catalog = [
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service"), ParamField("roleId", "path", "string", true, "The unique identifier of the role.", null, "", "admin")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "unassignRoleFromTenant",
@@ -5642,6 +6054,8 @@ immutable Command[] catalog = [
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service"), ParamField("roleId", "path", "string", true, "The unique identifier of the role.", null, "", "admin")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchUsersForTenant",
@@ -5669,6 +6083,8 @@ immutable Command[] catalog = [
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "assignUserToTenant",
@@ -5696,6 +6112,8 @@ immutable Command[] catalog = [
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service"), ParamField("username", "path", "string", true, "The unique identifier of the user.", null, "", "swillis")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "unassignUserFromTenant",
@@ -5723,6 +6141,8 @@ immutable Command[] catalog = [
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service"), ParamField("username", "path", "string", true, "The unique identifier of the user.", null, "", "swillis")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getTopology",
@@ -5750,6 +6170,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "changeClusterMode",
@@ -5777,6 +6199,8 @@ immutable Command[] catalog = [
         [ParamField("mode", "query", "string", true, "The target cluster mode.", ["PROCESSING", "RECOVERING"], "", ""), ParamField("dryRun", "query", "boolean", false, "If true, the requested change is only validated and the resulting plan is returned, without applying it to the cluster.", null, "false", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getRestoreStatus",
@@ -5804,6 +6228,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "restore",
@@ -5831,6 +6257,8 @@ immutable Command[] catalog = [
         [ParamField("dryRun", "query", "boolean", false, "If true, the requested change is only validated and the resulting plan is returned, without applying it to the cluster.", null, "false", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getClusterExportingStatus",
@@ -5858,6 +6286,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "pauseClusterExporting",
@@ -5885,6 +6315,8 @@ immutable Command[] catalog = [
         [ParamField("soft", "query", "boolean", false, "If true, soft-pauses exporting instead of a hard pause.", null, "false", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "resumeClusterExporting",
@@ -5912,6 +6344,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "listRuntimeBackupsAsClusterAdmin",
@@ -5939,6 +6373,8 @@ immutable Command[] catalog = [
         [ParamField("physicalTenantId", "query", "string", false, "The physical tenant to apply the change to. When omitted, or when passed with an empty value, the change is applied to every physical tenant of the cluster.", null, "", "default"), ParamField("prefix", "query", "string", false, "A prefix that backup ids must match, ending in a single '*'. If omitted, all backups are returned.", null, "", "17567*")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "takeRuntimeBackupAsClusterAdmin",
@@ -5966,6 +6402,8 @@ immutable Command[] catalog = [
         [ParamField("physicalTenantId", "query", "string", false, "The physical tenant to apply the change to. When omitted, or when passed with an empty value, the change is applied to every physical tenant of the cluster.", null, "", "default")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getRuntimeBackupStateAsClusterAdmin",
@@ -5993,6 +6431,8 @@ immutable Command[] catalog = [
         [ParamField("physicalTenantId", "query", "string", false, "The physical tenant to apply the change to. When omitted, or when passed with an empty value, the change is applied to every physical tenant of the cluster.", null, "", "default")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "deleteRuntimeBackupStateAsClusterAdmin",
@@ -6020,6 +6460,8 @@ immutable Command[] catalog = [
         [ParamField("physicalTenantId", "query", "string", false, "The physical tenant to apply the change to. When omitted, or when passed with an empty value, the change is applied to every physical tenant of the cluster.", null, "", "default")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "syncRuntimeBackupStateAsClusterAdmin",
@@ -6047,6 +6489,8 @@ immutable Command[] catalog = [
         [ParamField("physicalTenantId", "query", "string", false, "The physical tenant to apply the change to. When omitted, or when passed with an empty value, the change is applied to every physical tenant of the cluster.", null, "", "default")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getRuntimeBackupAsClusterAdmin",
@@ -6074,6 +6518,8 @@ immutable Command[] catalog = [
         [ParamField("backupId", "path", "integer", true, "The id of the backup.", null, "", "1"), ParamField("physicalTenantId", "query", "string", false, "The physical tenant to apply the change to. When omitted, or when passed with an empty value, the change is applied to every physical tenant of the cluster.", null, "", "default")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "deleteRuntimeBackupAsClusterAdmin",
@@ -6101,6 +6547,8 @@ immutable Command[] catalog = [
         [ParamField("backupId", "path", "integer", true, "The id of the backup.", null, "", "1"), ParamField("physicalTenantId", "query", "string", false, "The physical tenant to apply the change to. When omitted, or when passed with an empty value, the change is applied to every physical tenant of the cluster.", null, "", "default")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "listHistoryBackupsAsClusterAdmin",
@@ -6128,6 +6576,8 @@ immutable Command[] catalog = [
         [ParamField("physicalTenantId", "query", "string", false, "The physical tenant to apply the change to. When omitted, or when passed with an empty value, the change is applied to every physical tenant of the cluster.", null, "", "default"), ParamField("prefix", "query", "string", false, "A prefix that backup ids must match, ending in a single '*'. If omitted, all backups are returned.", null, "", "17567*"), ParamField("verbose", "query", "boolean", false, "Whether to ask the secondary storage for snapshot-level detail. Setting this to `false` makes the query cheaper, but the store then reports neither snapshot state nor start time, so both the per-snapshot `details` and the per-tenant `state` are incomplete and the listing order is unspecified.", null, "true", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "takeHistoryBackupAsClusterAdmin",
@@ -6155,6 +6605,8 @@ immutable Command[] catalog = [
         [ParamField("physicalTenantId", "query", "string", false, "The physical tenant to apply the change to. When omitted, or when passed with an empty value, the change is applied to every physical tenant of the cluster.", null, "", "default")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getHistoryBackupAsClusterAdmin",
@@ -6182,6 +6634,8 @@ immutable Command[] catalog = [
         [ParamField("backupId", "path", "integer", true, "The id of the backup.", null, "", "1"), ParamField("physicalTenantId", "query", "string", false, "The physical tenant to apply the change to. When omitted, or when passed with an empty value, the change is applied to every physical tenant of the cluster.", null, "", "default")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "deleteHistoryBackupAsClusterAdmin",
@@ -6209,6 +6663,8 @@ immutable Command[] catalog = [
         [ParamField("backupId", "path", "integer", true, "The id of the backup.", null, "", "1"), ParamField("physicalTenantId", "query", "string", false, "The physical tenant to apply the change to. When omitted, or when passed with an empty value, the change is applied to every physical tenant of the cluster.", null, "", "default")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "changeClusterModeAsClusterAdmin",
@@ -6236,6 +6692,8 @@ immutable Command[] catalog = [
         [ParamField("mode", "query", "string", true, "The target cluster mode.", ["PROCESSING", "RECOVERING"], "", ""), ParamField("physicalTenantId", "query", "string", false, "The physical tenant to apply the change to. When omitted, or when passed with an empty value, the change is applied to every physical tenant of the cluster.", null, "", "default"), ParamField("dryRun", "query", "boolean", false, "If true, the requested change is only validated and the resulting plan is returned, without applying it to the cluster.", null, "false", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getClusterRebalance",
@@ -6263,6 +6721,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "triggerClusterRebalance",
@@ -6290,6 +6750,8 @@ immutable Command[] catalog = [
         [ParamField("dryRun", "query", "boolean", false, "If true, report the plan the rebalance would carry out without pausing any partition or transferring any leadership.", null, "false", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "cancelClusterRebalance",
@@ -6317,6 +6779,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "restoreAsClusterAdmin",
@@ -6344,6 +6808,8 @@ immutable Command[] catalog = [
         [ParamField("physicalTenantId", "query", "string", false, "The physical tenant to apply the change to. When omitted, or when passed with an empty value, the change is applied to every physical tenant of the cluster.", null, "", "default"), ParamField("dryRun", "query", "boolean", false, "If true, the requested change is only validated and the resulting plan is returned, without applying it to the cluster.", null, "false", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getClusterStatus",
@@ -6371,6 +6837,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getClusterUpgradeStatus",
@@ -6398,6 +6866,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getClusterTopology",
@@ -6425,6 +6895,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        [ResponseField("brokers", "array", [ResponseField("brokerId", "string", null), ResponseField("host", "string", null), ResponseField("port", "integer", null), ResponseField("version", "string", null)]), ResponseField("clusterId", "string", null), ResponseField("clusterSize", "integer", null), ResponseField("gatewayVersion", "string", null), ResponseField("physicalTenants", "array", [ResponseField("physicalTenantId", "string", null), ResponseField("partitionsCount", "integer", null), ResponseField("replicationFactor", "integer", null), ResponseField("lastCompletedChangeId", "string", null), ResponseField("brokers", "array", [ResponseField("brokerId", "string", null), ResponseField("partitions", "array", [ResponseField("partitionId", "integer", null), ResponseField("role", "string", null), ResponseField("health", "string", null), ResponseField("state", "string", null)])])])],
+        false,
     ),
     Command(
         "createUser",
@@ -6452,6 +6924,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchUsers",
@@ -6479,6 +6953,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getUser",
@@ -6506,6 +6982,8 @@ immutable Command[] catalog = [
         [ParamField("username", "path", "string", true, "The username of the user.", null, "", "swillis")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "updateUser",
@@ -6533,6 +7011,8 @@ immutable Command[] catalog = [
         [ParamField("username", "path", "string", true, "The username of the user to update.", null, "", "swillis")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "deleteUser",
@@ -6560,6 +7040,8 @@ immutable Command[] catalog = [
         [ParamField("username", "path", "string", true, "The username of the user to delete.", null, "", "swillis")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchUserTasks",
@@ -6587,6 +7069,8 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getUserTask",
@@ -6614,6 +7098,8 @@ immutable Command[] catalog = [
         [ParamField("userTaskKey", "path", "string", true, "The user task key.", null, "", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "updateUserTask",
@@ -6641,6 +7127,8 @@ immutable Command[] catalog = [
         [ParamField("userTaskKey", "path", "string", true, "The key of the user task to update.", null, "", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "unassignUserTask",
@@ -6668,6 +7156,8 @@ immutable Command[] catalog = [
         [ParamField("userTaskKey", "path", "string", true, "The key of the user task.", null, "", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "assignUserTask",
@@ -6695,6 +7185,8 @@ immutable Command[] catalog = [
         [ParamField("userTaskKey", "path", "string", true, "The key of the user task to assign.", null, "", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchUserTaskAuditLogs",
@@ -6722,6 +7214,8 @@ immutable Command[] catalog = [
         [ParamField("userTaskKey", "path", "string", true, "The key of the user task.", null, "", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "completeUserTask",
@@ -6749,6 +7243,8 @@ immutable Command[] catalog = [
         [ParamField("userTaskKey", "path", "string", true, "The key of the user task to complete.", null, "", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchUserTaskEffectiveVariables",
@@ -6776,6 +7272,8 @@ immutable Command[] catalog = [
         [ParamField("userTaskKey", "path", "string", true, "The key of the user task.", null, "", ""), ParamField("truncateValues", "query", "boolean", false, "When true (default), long variable values in the response are truncated. When false, full variable values are returned.", null, "", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getUserTaskForm",
@@ -6803,6 +7301,8 @@ immutable Command[] catalog = [
         [ParamField("userTaskKey", "path", "string", true, "The user task key.", null, "", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "lookupUserTask",
@@ -6830,6 +7330,8 @@ immutable Command[] catalog = [
         [ParamField("userTaskKey", "path", "string", true, "The key of the user task to look up.", null, "", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchUserTaskVariables",
@@ -6857,6 +7359,8 @@ immutable Command[] catalog = [
         [ParamField("userTaskKey", "path", "string", true, "The key of the user task.", null, "", ""), ParamField("truncateValues", "query", "boolean", false, "When true (default), long variable values in the response are truncated. When false, full variable values are returned.", null, "", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchVariableHistory",
@@ -6884,6 +7388,8 @@ immutable Command[] catalog = [
         [ParamField("truncateValues", "query", "boolean", false, "When true (default), long variable values in the response are truncated. When false, full variable values are returned where available.", null, "true", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getVariableHistoryItem",
@@ -6911,6 +7417,8 @@ immutable Command[] catalog = [
         [ParamField("variableHistoryItemKey", "path", "string", true, "The key of the variable history item.", null, "", "2251799813683999")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "searchVariables",
@@ -6938,6 +7446,8 @@ immutable Command[] catalog = [
         [ParamField("truncateValues", "query", "boolean", false, "When true (default), long variable values in the response are truncated. When false, full variable values are returned.", null, "", "")],
         null,
         null,
+        null,
+        false,
     ),
     Command(
         "getVariable",
@@ -6965,5 +7475,7 @@ immutable Command[] catalog = [
         [ParamField("variableKey", "path", "string", true, "The variable key.", null, "", "2251799813683287")],
         null,
         null,
+        null,
+        false,
     ),
 ];

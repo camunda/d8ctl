@@ -60,10 +60,13 @@ struct Flags
     /// The raw `--columns=a,b.c` value (#44; null when not given): table
     /// columns, split and checked by dispatch, which knows the command. When
     /// the command declares a request input named `columns`, the value binds
-    /// to that input instead; `--table-columns` is the spelling that never
+    /// to that input instead; `--output=table:a,b` is the spelling that never
     /// collides.
     string columnsRaw;
-    /// `--table-columns=a,b.c` (#44): table columns, never a request input.
+    /// `--table-columns=a,b.c` (#44), raw: like `--columns`, a request input
+    /// of that name owns it.
+    string tableColumnsRaw;
+    /// `--output=table:a,b.c` (#44): table columns, never a request input.
     string[] tableColumns;
 }
 
@@ -178,6 +181,25 @@ Result parse(string[] args, string cfgDir)
             if (v == "json") flags.errorFormat = ErrorFormat.json;
             else if (v == "text") flags.errorFormat = ErrorFormat.text;
             else if (v == "table") flags.table = true;
+            else if (v.startsWith("table:"))
+            {
+                // `--output=table:a,b.c` (#44): the selector no request input can own.
+                import std.algorithm.iteration : map;
+                import std.array : array, split;
+                import std.string : strip;
+
+                flags.table = true;
+                foreach (f; v[6 .. $].split(",").map!(x => x.strip).array)
+                {
+                    if (!f.length)
+                    {
+                        r.kind = Kind.error;
+                        r.message = "--output=table: empty column name in '" ~ v[6 .. $] ~ "'";
+                        return r;
+                    }
+                    flags.tableColumns ~= f;
+                }
+            }
             else
             {
                 r.kind = Kind.error;
@@ -218,9 +240,15 @@ Result parse(string[] args, string cfgDir)
             const eq = a.indexOf('=');
             const name = a[0 .. eq];
             auto raw = a[eq + 1 .. $];
+            // Either may be a request input's flag: dispatch decides (#44).
             if (name == "--columns")
             {
                 flags.columnsRaw = raw;
+                continue;
+            }
+            if (name == "--table-columns")
+            {
+                flags.tableColumnsRaw = raw;
                 continue;
             }
             foreach (f; raw.split(",").map!(x => x.strip).array)
@@ -232,8 +260,7 @@ Result parse(string[] args, string cfgDir)
                         ~ " name in '" ~ raw ~ "'";
                     return r;
                 }
-                if (name == "--fields") flags.fields ~= f;
-                else flags.tableColumns ~= f;
+                flags.fields ~= f;
             }
             continue;
         }
@@ -528,10 +555,12 @@ unittest
     auto t = parse(["cluster", "topology", "get", "--output", "table", "--columns= nodeId ,host"]);
     assert(t.kind == Kind.invoke && t.flags.table && t.flags.columnsRaw == " nodeId ,host");
     assert(t.flags.errorFormat == ErrorFormat.init, "table leaves the error format alone");
-    assert(parse(["cluster", "topology", "get", "--table-columns=a,,b"]).kind == Kind.error);
+    assert(parse(["cluster", "topology", "get", "--output=table:a,,b"]).kind == Kind.error);
     assert(parse(["cluster", "topology", "get", "--columns"]).kind == Kind.error);
     auto tc = parse(["cluster", "topology", "get", "--table-columns=a,b", "--columns=x"]);
-    assert(tc.flags.tableColumns == ["a", "b"] && tc.flags.columnsRaw == "x");
+    assert(tc.flags.tableColumnsRaw == "a,b" && tc.flags.columnsRaw == "x");
+    auto oc = parse(["cluster", "topology", "get", "--output=table: a ,b.c"]);
+    assert(oc.flags.table && oc.flags.tableColumns == ["a", "b.c"]);
     assert(parse(["cluster", "topology", "get", "--table-columns"]).kind == Kind.error);
 
     auto n = parse(["cluster"]);

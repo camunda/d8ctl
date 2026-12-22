@@ -51,6 +51,9 @@ Command toCommand(const ref ModelCommand c)
         r.params ~= ParamField(p.name, p.location, p.kind, p.required, p.doc, p.values.dup, p.defaultValue, p.example);
     r.tableColumns = c.tableColumns.dup;
     r.tableHeaders = c.tableHeaders.dup;
+    foreach (f; c.tableFields)
+        r.tableFields ~= toResponseField(f);
+    r.nonJsonResponse = c.nonJsonResponse;
     return r;
 }
 

@@ -225,7 +225,8 @@ private const(ResponseField)* matchHead(const(ResponseField)[] fields, string se
             continue;
         if (sel == n)
             best = &fields[i];
-        else if (sel.length > n.length && sel.startsWith(n) && sel[n.length] == '.')
+        // A trailing dot (`host.`) is no path step: only `host` itself matches.
+        else if (sel.length > n.length + 1 && sel.startsWith(n) && sel[n.length] == '.')
             best = &fields[i];
     }
     if (best !is null)
@@ -824,7 +825,9 @@ private const(ResponseField)[] tableItemFields(const(Command)* c)
 {
     if (c is null)
         return null;
-    if (c.responseTarget == "array" || c.responseTarget == "object" || c.responseTarget == "multi")
+    if (c.responseTarget == "multi")
+        return c.tableFields;
+    if (c.responseTarget == "array" || c.responseTarget == "object")
         return c.responseFields;
     if (c.responseTarget == "items")
         if (auto f = findResponseField(c, c.selection))
@@ -859,14 +862,25 @@ JSONValue[] tableRows(const JSONValue payload, const(Command)* c)
     }
     if (target.length)
         return [payload];
+    // Every element an object: a mixed array is a value, not rows.
     static bool objectArray(const JSONValue v)
     {
-        return v.type == JSONType.array && v.arrayNoRef.length && v.arrayNoRef[0].type == JSONType.object;
+        if (v.type != JSONType.array || !v.arrayNoRef.length)
+            return false;
+        foreach (e; v.arrayNoRef)
+            if (e.type != JSONType.object)
+                return false;
+        return true;
     }
 
     if (auto p = "items" in obj)
+    {
+        // An explicit empty `items` page is zero rows, not one envelope row.
+        if (p.type == JSONType.array && !p.arrayNoRef.length)
+            return null;
         if (objectArray(*p))
             return p.arrayNoRef.dup;
+    }
     const(JSONValue)[] only;
     size_t arrays;
     foreach (_, v; obj)
@@ -965,8 +979,14 @@ void validateColumns(const(Command)* c, const string[] columns)
 /// containing dots win over nesting.
 string tableCell(const JSONValue row, string path)
 {
+    // The synthetic `value` column names a scalar row itself, at the root only.
     if (path == "value" && row.type != JSONType.object)
         return cellText(row);
+    return cellAt(row, path);
+}
+
+private string cellAt(const JSONValue row, string path)
+{
     if (row.type != JSONType.object)
         return "";
     if (auto p = path in row.objectNoRef)
@@ -977,7 +997,7 @@ string tableCell(const JSONValue row, string path)
         if (path[dot] != '.')
             continue;
         if (auto p = path[0 .. dot] in row.objectNoRef)
-            return tableCell(*p, path[dot + 1 .. $]);
+            return cellAt(*p, path[dot + 1 .. $]);
     }
     return "";
 }
@@ -1249,4 +1269,64 @@ unittest
     assert(bt.length < 200, "padding bounded by the terminal width");
     foreach (line; bt.splitter('\n'))
         assert(displayWidth(line) <= 20);
+}
+
+unittest
+{
+    // #44 review round 5: rows, the synthetic value column, trailing dots,
+    // multi envelopes, hint validation, non-JSON media, positional inputs.
+    import d8ctl.specmodel : buildCatalog, SpecModelException;
+    import d8ctl.catalog : toCommand;
+    import d8ctl.dispatch : declaresInput;
+    import std.exception : assertThrown;
+
+    // An explicit empty `items` page is zero rows; a mixed array is no rows.
+    assert(renderTable(parseJSON(`{"items":[],"page":{"totalItems":0}}`), null, ["key"], 0) == "KEY\n");
+    assert(tableRows(parseJSON(`{"items":[{"a":1},2]}`), null).length == 1, "mixed: envelope row");
+    assert(tableRows(parseJSON(`{"x":[{"a":1},"s"]}`), null).length == 1);
+    // A last row of empty cells keeps its line.
+    assert(renderTable(parseJSON(`[{"a":"x"},{"a":null}]`), null, ["a"], 0) == "A\nx\n\n");
+    // `value` names a scalar row at the root only.
+    assert(tableCell(parseJSON(`"OK"`), "value") == "OK");
+    assert(tableCell(parseJSON(`{"status":"OK"}`), "status.value") == "");
+
+    auto cat = buildCatalog(`{"paths": {
+      "/t": {"get": {"operationId": "getTopo",
+        "responses": {"200": {"description": "ok", "content": {"application/json":
+          {"schema": {"type": "object", "properties": {"host": {"type": "string"}}}}}}}}},
+      "/e": {"post": {"operationId": "evaluate",
+        "responses": {"200": {"description": "ok", "content": {"application/json":
+          {"schema": {"type": "object", "properties": {
+            "expression": {"type": "string"}, "result": {"type": "string"},
+            "a": {"type": "array", "items": {"type": "object", "properties": {"x": {"type": "string"}}}},
+            "b": {"type": "array", "items": {"type": "object", "properties": {"y": {"type": "string"}}}}}}}}}}}},
+      "/x/{columns}": {"post": {"operationId": "getXml",
+        "parameters": [{"name": "columns", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {"200": {"description": "ok", "content": {"text/xml": {"schema": {"type": "string"}}}}}}},
+      "/p": {"get": {"operationId": "getPlain",
+        "responses": {"200": {"description": "ok", "content": {"*/*": {"schema": {"type": "string"}}}}}}}}}`,
+        null, "x");
+    Command[] cs;
+    foreach (ref m; cat.commands)
+        cs ~= toCommand(m);
+    // `host.` is not `host`.
+    validateColumns(&cs[0], ["host"]);
+    assertThrown!FieldsException(validateColumns(&cs[0], ["host."]));
+    // multi: the envelope's scalar fields are table columns; --fields unchanged.
+    assert(cs[1].responseTarget == "multi");
+    validateColumns(&cs[1], ["expression", "result", "a"]);
+    assertThrown!FieldsException(validateColumns(&cs[1], ["nope"]));
+    assertThrown!FieldsException(validateFields(&cs[1], ["expression"]));
+    // Declared non-JSON media is known up front; a wildcard is not.
+    assert(cs[2].nonJsonResponse && !cs[3].nonJsonResponse);
+    // A path parameter owns no flag.
+    assert(!declaresInput(&cs[2], "columns"));
+
+    // A hint must name row fields when the schema declares them.
+    assertThrown!SpecModelException(buildCatalog(`{"paths": {"/h": {"get": {"operationId": "listH",
+        "x-cli": {"table": {"columns": ["tags.name"]}},
+        "responses": {"200": {"description": "ok", "content": {"application/json":
+          {"schema": {"type": "array", "items": {"type": "object", "properties": {
+            "tags": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}}}}}}}}}}}}}}}`,
+        null, "x"));
 }
