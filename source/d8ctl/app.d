@@ -116,7 +116,8 @@ int run(string[] args, Dirs dirs)
 
             stdOut.write(extensionCommand(dirs.d8ctl, sources, r.positionals,
                 r.flags.named, r.flags.bare, &fetchSpecHttp, r.flags.profile,
-                r.flags.config, r.flags.headers, environment.get("D8CTL_PROFILE")));
+                r.flags.config, r.flags.headers, environment.get("D8CTL_PROFILE"),
+                (string w) @safe { warn(r, w); }));
             return 0;
         }
         catch (Exception e)

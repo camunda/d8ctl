@@ -119,7 +119,8 @@ string[] completeWords(string[] args)
     if (!given)
         throw new UsageException("complete needs --tokens='…' or --line='…'");
     auto ws = text.split;
-    if (line && ws.length && ws[0].baseName.stripExtension == "d8ctl")
+    if (line && ws.length && (ws[0].baseName.stripExtension == "d8ctl"
+        || ws[0].baseName.stripExtension == "d8"))
         ws = ws[1 .. $];
     if (!ws.length || (text.length && isWhite(text[$ - 1])))
         ws ~= "";
@@ -556,10 +557,10 @@ _d8ctl() {
     if (( directive & 1 )) && type compopt >/dev/null 2>&1; then compopt -o nospace; fi
     return 0
 }
-complete -F _d8ctl d8ctl
+complete -F _d8ctl d8ctl d8
 `;
 
-private enum zshScript = `#compdef d8ctl
+private enum zshScript = `#compdef d8ctl d8
 # d8ctl zsh completion. Load with: source <(d8ctl completion zsh)
 # (after compinit), or install as _d8ctl on your $fpath.
 _d8ctl() {
@@ -583,7 +584,7 @@ _d8ctl() {
 if [ "$funcstack[1]" = "_d8ctl" ]; then
     _d8ctl "$@"
 else
-    compdef _d8ctl d8ctl
+    compdef _d8ctl d8ctl d8
 fi
 `;
 
@@ -595,11 +596,12 @@ function __d8ctl_complete
     printf '%s\n' $out
 end
 complete -c d8ctl -f -a '(__d8ctl_complete)'
+complete -c d8 -f -a '(__d8ctl_complete)'
 `;
 
 private enum powershellScript = `# d8ctl PowerShell completion. Load with:
 #   d8ctl completion powershell | Out-String | Invoke-Expression
-Register-ArgumentCompleter -Native -CommandName 'd8ctl', 'd8ctl.exe' -ScriptBlock {
+Register-ArgumentCompleter -Native -CommandName 'd8ctl', 'd8ctl.exe', 'd8', 'd8.exe' -ScriptBlock {
     param($wordToComplete, $commandAst, $cursorPosition)
     $words = @($commandAst.CommandElements |
         Where-Object { $_.Extent.StartOffset -lt $cursorPosition } |
@@ -662,8 +664,13 @@ string install(string shell, string home, string envShell)
     if (shell == "fish")
     {
         mkdirRecurse(dirName(target));
+        import std.path : buildPath;
+
         write(target, "d8ctl completion fish | source\n");
-        return "wrote " ~ target ~ "\n";
+        // fish autoloads by command name: d8.fish lets the alias load on its own.
+        auto alias_ = buildPath(dirName(target), "d8.fish");
+        write(alias_, "d8ctl completion fish | source\n");
+        return "wrote " ~ target ~ " and " ~ alias_ ~ "\n";
     }
     if (exists(target) && readText(target).indexOf(marker) >= 0)
         return "already installed in " ~ target ~ "\n";
@@ -802,8 +809,9 @@ unittest
 
     foreach (s; shells)
         assert(script(s).indexOf("__complete") >= 0, s);
-    assert(script("bash").indexOf("complete -F _d8ctl d8ctl") >= 0);
-    assert(script("zsh").startsWith("#compdef d8ctl"));
+    assert(script("bash").indexOf("complete -F _d8ctl d8ctl d8") >= 0);
+    assert(script("zsh").startsWith("#compdef d8ctl d8"));
+    assert(script("fish").indexOf("complete -c d8 -f") >= 0);
     assertThrown!UsageException(script("tcsh"));
 }
 
@@ -825,6 +833,7 @@ unittest
     install("bash", home, "");
     install("fish", home, "");
     assert(exists(buildPath(home, ".config", "fish", "completions", "d8ctl.fish")));
+    assert(exists(buildPath(home, ".config", "fish", "completions", "d8.fish")));
     assertThrown!UsageException(install("", home, ""));
     assertThrown!UsageException(install("powershell", home, ""));
 }
