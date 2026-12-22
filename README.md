@@ -148,6 +148,11 @@ d8ctl is built for agents and scripts, so its output is a contract (#16):
   "x-cli": {"table": {"columns": ["key", {"path": "spec.name", "header": "NAME"}]}}
   ```
 
+  The `x-cli.table` hint is honoured for runtime extensions only for now: the
+  pinned `camunda-schema-bundler` rejects it in the cluster spec (tracked in
+  https://github.com/camunda/camunda-schema-bundler/issues/81). Cluster
+  operations use `--columns` or the default columns.
+
   ```sh
   d8ctl cluster process-instances search --output=table --columns=processInstanceKey,state,processDefinitionId
   ```
