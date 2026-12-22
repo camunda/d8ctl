@@ -1440,8 +1440,20 @@ CliExt parseCliExt(J vendorExtensions, string where, ref CliCompat compat, strin
                     throw new SpecModelException("x-cli.table must be an object", where ~ "/x-cli/table");
                 compat.droppedHints ~= "'table' (" ~ (opId.length ? opId : where) ~ ")";
             }
-            else
+            else if (!compat.lenient)
                 parseTableHint(x.fields[k], where ~ "/x-cli/table", c);
+            else
+            {
+                // Runtime: a malformed hint drops the whole hint, not the extension.
+                auto t = c;
+                try
+                {
+                    parseTableHint(x.fields[k], where ~ "/x-cli/table", t);
+                    c = t;
+                }
+                catch (SpecModelException)
+                    compat.droppedHints ~= "'table' (" ~ (opId.length ? opId : where) ~ ")";
+            }
             break;
         default:
             if (!compat.lenient || isSafetyKeyTypo(k))
@@ -2100,7 +2112,20 @@ Catalog buildCatalog(Spec spec, string ns, ref CliCompat compat)
             auto hint = parseCliExt(op.vendorExtensions, where, quiet, op.operationId);
             c.tableColumns = hint.tableColumns;
             c.tableHeaders = hint.tableHeaders;
-            validateTableHint(c, where);
+            if (!compat.lenient)
+                validateTableHint(c, where);
+            else
+            {
+                // Runtime: a hint naming fields the schema lacks falls back to defaults.
+                try
+                    validateTableHint(c, where);
+                catch (SpecModelException)
+                {
+                    c.tableColumns = null;
+                    c.tableHeaders = null;
+                    compat.droppedHints ~= "'table' (" ~ (op.operationId.length ? op.operationId : where) ~ ")";
+                }
+            }
         }
         if (c.positional.length)
         {
@@ -3465,6 +3490,19 @@ unittest
     buildCatalog(`{"paths": {"/a": {"get": {"operationId": "getA",
         "x-cli": {"table": {"columns": ["id"]}}, "responses": {}}}}}`, null, "x", clean);
     assert(!clean.warnings.length);
+
+    // Runtime: a malformed or stale table hint drops the hint, not the extension.
+    foreach (xcli; [`{"table": {"columns": []}}`, `{"table": {"columns": ["nope"]}}`])
+    {
+        auto doc = `{"paths": {"/a": {"get": {"operationId": "getA", "x-cli": ` ~ xcli
+            ~ `, "responses": {"200": {"description": "ok", "content": {"application/json": {"schema":
+            {"type": "object", "properties": {"id": {"type": "string"}}}}}}}}}}}`;
+        assertThrown!SpecModelException(buildCatalog(doc), xcli);
+        auto rc = CliCompat.runtime;
+        auto rcat = buildCatalog(doc, null, "x", rc);
+        assert(rcat.commands.length == 1 && !rcat.commands[0].tableColumns.length, xcli);
+        assert(rc.warnings.length == 1 && rc.warnings[0].indexOf("getA") >= 0, rc.warnings.join("|"));
+    }
 
     // An unknown or display-only x-cli does not lift x-mcp's operator default.
     foreach (xcli; [`{"sparkle": 1}`, `{"table": {"columns": ["id"]}}`, `{"table": 3}`])
