@@ -1,3 +1,10 @@
+## [0.16.1](https://github.com/camunda/d8ctl/compare/v0.16.0...v0.16.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* ignore unknown x-cli keys in runtime extension specs ([#59](https://github.com/camunda/d8ctl/issues/59)) ([89500de](https://github.com/camunda/d8ctl/commit/89500de8b72c92ef96e1fe47970306c8414ec130)), closes [#58](https://github.com/camunda/d8ctl/issues/58)
+
 # [0.16.0](https://github.com/camunda/d8ctl/compare/v0.15.0...v0.16.0) (2026-12-22)
 
 
