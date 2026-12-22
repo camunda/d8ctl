@@ -213,7 +213,7 @@ usual. After an ambiguous failure (500, 502, 504, or a network error after
 the request may have been sent) d8ctl does not resend blindly: it calls the
 lookup with the key. Found (2xx): the request was **applied**, the lookup
 response is the output, and a warning says so. Not found (404): **not
-applied**, and the write is retried once. Any other lookup answer leaves the
+applied**, and the write is retried once if the retry limit allows. Any other lookup answer leaves the
 state unknown and reports the original error. Operations without the
 extension keep the plain retry and its "may have been applied" note. The
 built-in `cluster` namespace reads the extension too.

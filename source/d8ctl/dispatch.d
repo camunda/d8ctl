@@ -374,8 +374,6 @@ enum LookupOutcome { applied, notApplied, unknown }
 private string idempotentInvoke(Transport client, Transport lookupClient, const ref Result r, RetryStats stats, string path,
     string[string] query, JSONValue body_, ServerBase server, string key, bool pretty)
 {
-    import camunda.errors : ApiException, NetworkException;
-    import camunda.retry : backoffDelayMs, isRetryable;
     import d8ctl.output : formatJson, selectFields;
 
     auto c = r.command;
@@ -393,7 +391,20 @@ private string idempotentInvoke(Transport client, Transport lookupClient, const 
     }
 
     stats.method = c.method;
-    auto clock = client.clock;
+    auto lc = lookupClient is null ? client : lookupClient;
+    return idempotentLoop(&send, (out string found) => lookupKey(lc, lookupClient !is null, c, key, pretty, found),
+        client.clock, stats, c.idempotency.lookup, c.idempotency.field, key);
+}
+
+/// The retry/lookup loop of `idempotentInvoke`, over `send` and `lookup` so
+/// it can be tested without a server.
+private string idempotentLoop(scope string delegate() @safe send,
+    scope LookupOutcome delegate(out string) @safe lookup, Clock clock, RetryStats stats,
+    string lookupName, string field, string key)
+{
+    import camunda.errors : ApiException, NetworkException;
+    import camunda.retry : backoffDelayMs, isRetryable;
+
     const start = clock.nowMs;
     const maxAttempts = stats.config.maxAttempts < 1 ? 1 : stats.config.maxAttempts;
     scope (exit) stats.elapsedMs = clock.nowMs - start;
@@ -421,27 +432,71 @@ private string idempotentInvoke(Transport client, Transport lookupClient, const 
                 continue;
             }
             string found;
-            final switch (lookupKey(lookupClient is null ? client : lookupClient, lookupClient !is null, c, key, pretty, found))
+            final switch (lookup(found))
             {
             case LookupOutcome.unknown:
-                stats.idempotency = "unknown (lookup " ~ c.idempotency.lookup ~ " failed: " ~ found
+                stats.idempotency = "unknown (lookup " ~ lookupName ~ " failed: " ~ found
                     ~ ") — check state before retrying";
                 throw err;
             case LookupOutcome.applied:
-                stats.idempotency = "applied (" ~ c.idempotency.lookup ~ " found " ~ c.idempotency.field
+                stats.idempotency = "applied (" ~ lookupName ~ " found " ~ field
                     ~ " '" ~ key ~ "'); the output is the lookup response";
                 return found;
             case LookupOutcome.notApplied:
                 break;
             }
+            const notApplied = "not applied (" ~ lookupName ~ " found no " ~ field ~ " '" ~ key ~ "'); ";
+            if (stats.attempts >= maxAttempts)
+            {
+                stats.idempotency = notApplied ~ "retry limit reached, not resent";
+                throw err;
+            }
             // Not applied: one more attempt; its failure is final.
             stats.attempts += 1;
-            stats.idempotency = "not applied (" ~ c.idempotency.lookup ~ " found no " ~ c.idempotency.field
-                ~ " '" ~ key ~ "'); retried once, which failed — check state before retrying";
+            stats.idempotency = notApplied ~ "retried once, which failed — check state before retrying";
             auto out_ = send();
-            stats.idempotency = "not applied (" ~ c.idempotency.lookup ~ " found no " ~ c.idempotency.field
-                ~ " '" ~ key ~ "'); retried once and it succeeded";
+            stats.idempotency = notApplied ~ "retried once and it succeeded";
             return out_;
+        }
+    }
+}
+
+unittest
+{
+    import camunda.clock : TestClock;
+    import camunda.errors : ApiException;
+    import std.exception : collectException;
+
+    foreach (maxAttempts; [1u, 2u])
+    {
+        auto stats = new RetryStats;
+        stats.config.maxAttempts = maxAttempts;
+        uint writes, lookups;
+        auto first = new ApiException(504, "gateway timeout");
+        string send()
+        {
+            writes += 1;
+            if (writes == 1) throw first;
+            return "ok";
+        }
+        LookupOutcome lookup(out string found)
+        {
+            lookups += 1;
+            return LookupOutcome.notApplied;
+        }
+        string out_;
+        auto e = collectException(out_ = idempotentLoop(&send, &lookup, new TestClock, stats, "getRun", "issue", "k"));
+        assert(lookups == 1);
+        if (maxAttempts == 1)
+        {
+            assert(writes == 1 && stats.attempts == 1);
+            assert(e is first);
+            assert(stats.idempotency == "not applied (getRun found no issue 'k'); retry limit reached, not resent");
+        }
+        else
+        {
+            assert(e is null && out_ == "ok");
+            assert(writes == 2 && stats.attempts == 2);
         }
     }
 }
