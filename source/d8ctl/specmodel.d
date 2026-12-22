@@ -2328,6 +2328,12 @@ unittest
         {"operationId": "getX", "x-cli": {"positional": "id"}, "responses": {}}}}}`));
     assertThrown!SpecModelException(buildCatalog(`{"paths": {"/x": {"get":
         {"operationId": "getX", "x-cli": {"exclude": "yes"}, "responses": {}}}}}`));
+    // x-cli.table (d8ctl#44) fails closed on malformed hints.
+    foreach (bad; [`{"columns": []}`, `{"columns": "a"}`, `{"cols": ["a"]}`, `{"columns": ["a..b"]}`,
+            `{"columns": [1]}`, `{"columns": [{"header": "H"}]}`, `{"columns": [{"path": "a", "x": 1}]}`,
+            `{"columns": [{"path": "a", "header": 2}]}`, `[]`])
+        assertThrown!SpecModelException(buildCatalog(`{"paths": {"/x": {"get":
+            {"operationId": "getX", "x-cli": {"table": ` ~ bad ~ `}, "responses": {}}}}}`, null, "t"));
     // The pre-ADR-0068 string form is rejected with a clear message.
     try
     {
