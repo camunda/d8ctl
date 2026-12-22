@@ -1725,7 +1725,7 @@ Catalog buildCatalog(Spec spec, string ns = "cluster")
 private ModelIdempotency idempotencyOf(Spec spec, ref OpInfo op, const ref ModelCommand c,
     OpInfo[] ops, string where)
 {
-    import std.algorithm.searching : canFind;
+    import std.algorithm.searching : canFind, count;
 
     ModelIdempotency m;
     auto x = op.vendorExtensions.get("x-idempotency-key");
@@ -1749,6 +1749,9 @@ private ModelIdempotency idempotencyOf(Spec spec, ref OpInfo op, const ref Model
     const(string)[] inputs = c.pathParams ~ c.requiredQuery ~ c.optionalQuery;
     foreach (f; c.bodyFields)
         inputs ~= f.name;
+    if (inputs.count(m.field) > 1)
+        throw new SpecModelException("x-idempotency-key.field '" ~ m.field ~ "' is ambiguous: " ~ op.operationId
+            ~ " declares it in more than one input location", at ~ "/field");
     if (!inputs.canFind(m.field))
         throw new SpecModelException("x-idempotency-key.field '" ~ m.field ~ "' is not a body field or parameter of "
             ~ op.operationId, at ~ "/field");
@@ -1772,12 +1775,21 @@ private ModelIdempotency idempotencyOf(Spec spec, ref OpInfo op, const ref Model
                 throw new SpecModelException("x-idempotency-key lookup " ~ m.lookup
                     ~ " has path parameter '" ~ p ~ "' the key cannot fill", at ~ "/lookup");
         foreach (q; l.requiredQuery)
-            if (q != m.lookupParam)
+            if (m.lookupParamInPath || q != m.lookupParam)
                 throw new SpecModelException("x-idempotency-key lookup " ~ m.lookup
                     ~ " requires query parameter '" ~ q ~ "' the key cannot fill", at ~ "/lookup");
         const kind = kindOf(l);
         if (kind == "multipart")
             throw new SpecModelException("x-idempotency-key lookup " ~ m.lookup ~ " must not be multipart", at ~ "/lookup");
+        // The lookup runs after an ambiguous write: it must be side-effect free
+        // and callable with the key alone.
+        const lm = l.method.toUpper;
+        if (lm != "GET" && lm != "HEAD")
+            throw new SpecModelException("x-idempotency-key lookup " ~ m.lookup ~ " must be GET or HEAD, not "
+                ~ lm, at ~ "/lookup");
+        if (l.hasRequestBody)
+            throw new SpecModelException("x-idempotency-key lookup " ~ m.lookup ~ " must not take a request body",
+                at ~ "/lookup");
         m.lookupMethod = l.method.toUpper;
         m.lookupPath = l.path;
         m.lookupKind = kind;
@@ -3131,4 +3143,29 @@ unittest
     assertThrown!SpecModelException(buildCatalog(spec(`{"field": 1, "lookup": "getRun"}`)));
     assertThrown!SpecModelException(buildCatalog(spec(`{"lookup": "getRun"}`)));
     assertThrown!SpecModelException(buildCatalog(spec(`"issue"`)));
+
+    // The lookup must be GET/HEAD, take no body, and need no input the key cannot fill.
+    string withLookup(string lk)
+    {
+        return `{"servers": [{"url": "http://h/api"}], "paths": {"/runs/{key}": ` ~ lk ~ `,
+            "/runs": {"post": {"operationId": "startRun", "x-idempotency-key": {"field": "issue", "lookup": "getRun"},
+            "requestBody": {"content": {"application/json": {"schema": {"type": "object",
+              "properties": {"issue": {"type": "string"}}}}}}, "responses": {}}}}}`;
+    }
+    enum keyParam = `{"name": "key", "in": "path", "required": true}`;
+    buildCatalog(withLookup(`{"head": {"operationId": "getRun", "parameters": [` ~ keyParam ~ `], "responses": {}}}`));
+    assertThrown!SpecModelException(buildCatalog(withLookup(
+        `{"delete": {"operationId": "getRun", "parameters": [` ~ keyParam ~ `], "responses": {}}}`)));
+    assertThrown!SpecModelException(buildCatalog(withLookup(
+        `{"get": {"operationId": "getRun", "parameters": [` ~ keyParam ~ `], "requestBody": {"required": true,
+          "content": {"application/json": {"schema": {"type": "object"}}}}, "responses": {}}}`)));
+    assertThrown!SpecModelException(buildCatalog(withLookup(
+        `{"get": {"operationId": "getRun", "parameters": [` ~ keyParam ~ `, {"name": "key", "in": "query",
+          "required": true}], "responses": {}}}`)));
+    // A key name declared both as a query parameter and a body field is ambiguous.
+    assertThrown!SpecModelException(buildCatalog(`{"servers": [{"url": "http://h/api"}], "paths": {` ~ lookup ~ `,
+        "/runs": {"post": {"operationId": "startRun", "x-idempotency-key": {"field": "issue", "lookup": "getRun"},
+        "parameters": [{"name": "issue", "in": "query"}],
+        "requestBody": {"content": {"application/json": {"schema": {"type": "object",
+          "properties": {"issue": {"type": "string"}}}}}}, "responses": {}}}}}`));
 }

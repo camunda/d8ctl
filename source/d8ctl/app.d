@@ -431,7 +431,18 @@ private int invokeExtension(Dirs dirs, const ref Sources sources, const ref Resu
     auto client = countedTransport(overrides, stats, (string[string] o) => extensionTransport(o));
     client.userAgent = "d8ctl/" ~ cliVersion;
     auto previewHeaders = overrides.get(headersKey, null);
-    writeResult(invoke(client, r, previewHeaders, base, prettyJson(r), stats));
+    // An x-idempotency-key lookup (#42) resolves its own server from the full
+    // extension base: the write's base may have dropped (root write) or kept
+    // (API write) the path the lookup needs.
+    Transport lookupClient;
+    if (r.command !is null && r.command.idempotency.field.length)
+    {
+        auto lookupBase = r.command.idempotency.lookupRootServer ? originOf(fullBase) : fullBase;
+        lookupClient = extensionTransport(extensionConnection(sources, profileName, r.flags.config,
+            r.flags.headers, lookupBase));
+        lookupClient.userAgent = "d8ctl/" ~ cliVersion;
+    }
+    writeResult(invoke(client, r, previewHeaders, base, prettyJson(r), stats, lookupClient));
     idempotencyWarning(r, stats);
     return 0;
 }

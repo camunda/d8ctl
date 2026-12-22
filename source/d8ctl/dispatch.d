@@ -30,7 +30,7 @@ string substitutePath(string path, const string[] names, const string[] values)
 }
 
 string invoke(Transport client, const ref Result r, string headersJson = null, string baseUrl = null,
-    bool pretty = true, RetryStats stats = null)
+    bool pretty = true, RetryStats stats = oneShotStats(), Transport lookupClient = null)
 {
     auto c = r.command;
     if (c is null) throw new UsageException("no command");
@@ -137,7 +137,14 @@ string invoke(Transport client, const ref Result r, string headersJson = null, s
     // an ambiguous failure; it asks the lookup operation first.
     const keyValue = idempotencyKeyValue(c, body_, named, pathNames, pathValues);
     if (keyValue.length)
-        return idempotentInvoke(client, r, stats, path, query, body_, server, keyValue, pretty);
+    {
+        // The keyed loop owns every retry: it needs the counted policy and a
+        // one-attempt transport, or the transport would blindly resend.
+        if (client.config.retry.maxAttempts > 1)
+            throw new UsageException("internal: " ~ c.operationId
+                ~ " has an x-idempotency-key and needs a one-attempt transport with retry state");
+        return idempotentInvoke(client, lookupClient, r, stats, path, query, body_, server, keyValue, pretty);
+    }
 
     if (c.kind == "void")
     {
@@ -187,6 +194,15 @@ void applyRetryDefaults(ref string[string] overrides, string delegate(string) @s
         if (getenv !is null && getenv(kv[0]).strip.length) continue;
         overrides[kv[0]] = kv[1];
     }
+}
+
+/// Retry state for a caller that brings none: one attempt, nothing counted
+/// beyond it (the transport's own policy applies to unkeyed calls).
+RetryStats oneShotStats()
+{
+    auto s = new RetryStats;
+    s.config.maxAttempts = 1;
+    return s;
 }
 
 /// What the retry loop of one CLI call did, for the error envelope.
@@ -269,17 +285,28 @@ T retrying(T)(Transport client, RetryStats stats, string method, scope T delegat
     }
 }
 
-/// The key value of an `x-idempotency-key` operation (#42): the body field,
-/// or the bound path/query value; null when the operation has no extension or
-/// the key was not given (then today's retry behaviour applies).
+/// The key value of an `x-idempotency-key` operation (#42), read only from
+/// the key's declared input location (path, then query, else body: the
+/// model rejects a name declared in more than one), so a same-named body
+/// member can never stand in for the query value actually sent. Null when the
+/// operation has no extension or the key was not given.
 string idempotencyKeyValue(const Command* c, JSONValue body_, const string[string] named,
     const string[] pathNames, const string[] pathValues)
 {
     const field = c.idempotency.field;
     if (!field.length)
         return null;
-    foreach (i, p; pathNames)
-        if (p == field) return pathValues[i];
+    if (isPathParam(c, field))
+    {
+        foreach (i, p; pathNames)
+            if (p == field) return pathValues[i];
+        return null;
+    }
+    if (isQueryFlag(c, field))
+    {
+        if (auto v = field in named) return *v;
+        return null;
+    }
     if (body_.type == JSONType.object)
         if (auto v = field in body_.objectNoRef)
         {
@@ -287,8 +314,6 @@ string idempotencyKeyValue(const Command* c, JSONValue body_, const string[strin
             if (v.type == JSONType.null_) return null;
             return v.toString;
         }
-    if (isQueryFlag(c, field))
-        if (auto v = field in named) return *v;
     return null;
 }
 
@@ -307,7 +332,16 @@ bool isNotSentNetworkError(string msg) pure
         "queued for a connection", "host name not resolved", "could not connect",
         "timed out before sending to", "network error: tls: ", "tls failure",
     ];
+    // Receive-stage failures happen after the request was sent, whatever
+    // the underlying error (a WinHTTP TLS failure while reading, say).
+    static immutable sentStages = [
+        "no response from", "no status line from", "cannot read the response from",
+        "timed out waiting for a response from", "timed out reading the response from",
+        "recv failure", "failure when receiving",
+    ];
     const m = msg.toLower;
+    foreach (stage; sentStages)
+        if (m.canFind(stage)) return false;
     foreach (marker; markers)
         if (m.canFind(marker)) return true;
     return false;
@@ -322,7 +356,7 @@ enum LookupOutcome { applied, notApplied, unknown }
 /// `applied` returns the lookup response (and says so in `stats`), `not
 /// applied` retries the write once. A failing lookup rethrows the original
 /// error with the state reported unknown.
-private string idempotentInvoke(Transport client, const ref Result r, RetryStats stats, string path,
+private string idempotentInvoke(Transport client, Transport lookupClient, const ref Result r, RetryStats stats, string path,
     string[string] query, JSONValue body_, ServerBase server, string key, bool pretty)
 {
     import camunda.errors : ApiException, NetworkException;
@@ -372,7 +406,7 @@ private string idempotentInvoke(Transport client, const ref Result r, RetryStats
                 continue;
             }
             string found;
-            final switch (lookupKey(client, c, key, pretty, found))
+            final switch (lookupKey(lookupClient is null ? client : lookupClient, lookupClient !is null, c, key, pretty, found))
             {
             case LookupOutcome.unknown:
                 stats.idempotency = "unknown (lookup " ~ c.idempotency.lookup ~ " failed: " ~ found
@@ -399,8 +433,11 @@ private string idempotentInvoke(Transport client, const ref Result r, RetryStats
 
 /// Call the lookup of `c`'s `x-idempotency-key` with `key`: 2xx is applied
 /// (`found` the response), 404 is not applied; any other failure is
-/// unknown (`found` the error message).
-LookupOutcome lookupKey(Transport client, const Command* c, string key, bool pretty, out string found)
+/// unknown (`found` the error message). `resolvedBase`: `client`'s address is
+/// already the lookup's own server (an extension, whose root and API bases
+/// are not the SDK's `/v2` split), so it is called as-is.
+LookupOutcome lookupKey(Transport client, bool resolvedBase, const Command* c, string key, bool pretty,
+    out string found)
 {
     import camunda.errors : ApiException, CamundaException;
     import d8ctl.output : formatJson;
@@ -412,7 +449,7 @@ LookupOutcome lookupKey(Transport client, const Command* c, string key, bool pre
         path = substitutePath(path, [id.lookupParam], [key]);
     else
         q[id.lookupParam] = key;
-    const server = id.lookupRootServer ? ServerBase.root : ServerBase.api;
+    const server = !resolvedBase && id.lookupRootServer ? ServerBase.root : ServerBase.api;
     try
     {
         if (id.lookupKind == "void")
@@ -854,12 +891,19 @@ unittest
 
     auto c = new Command;
     c.idempotency.field = "issue";
-    c.optionalQuery = ["issue"];
     auto body_ = parseJSON(`{"issue": "o/r#1", "n": 2}`);
     assert(idempotencyKeyValue(c, body_, null, null, null) == "o/r#1");
+    // A query key reads only the query value, never a same-named body member.
+    c.optionalQuery = ["issue"];
     assert(idempotencyKeyValue(c, JSONValue(null), ["issue": "q"], null, null) == "q");
-    assert(idempotencyKeyValue(c, JSONValue(null), null, ["issue"], ["p"]) == "p");
+    assert(idempotencyKeyValue(c, body_, ["issue": "A"], null, null) == "A");
+    assert(idempotencyKeyValue(c, body_, null, null, null) is null);
+    c.optionalQuery = null;
+    // A path key reads only the path value.
+    c.pathParams = ["issue"];
+    assert(idempotencyKeyValue(c, body_, null, ["issue"], ["p"]) == "p");
     assert(idempotencyKeyValue(c, JSONValue(null), null, null, null) is null);
+    c.pathParams = null;
     c.idempotency.field = "n";
     assert(idempotencyKeyValue(c, body_, null, null, null) == "2");
     c.idempotency.field = null;
@@ -869,6 +913,10 @@ unittest
     assert(isNotSentNetworkError("network error: SSL connect error"));
     assert(!isNotSentNetworkError("network error: Timeout was reached"));
     assert(!isNotSentNetworkError("network error: Recv failure: Connection reset by peer"));
+    // Receive-stage TLS errors were sent: ambiguous, not "not sent".
+    assert(!isNotSentNetworkError("no response from https://h/x: WinHTTP 12175 TLS failure"));
+    assert(!isNotSentNetworkError("cannot read the response from https://h/x: WinHTTP 12175 TLS failure"));
+    assert(isNotSentNetworkError("cannot send to https://h/x: WinHTTP 12175 TLS failure"));
 
     auto s = new RetryStats;
     s.attempts = 2;
