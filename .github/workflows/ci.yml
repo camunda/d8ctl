@@ -46,6 +46,8 @@ jobs:
         run: ./scripts/test-completion.sh ./d8ctl
       - name: Custom headers on the wire (loopback listener)
         run: ./scripts/test-wire.sh ./d8ctl
+      - name: x-idempotency-key lookup after an ambiguous failure (loopback listener)
+        run: ./scripts/test-idempotency.sh ./d8ctl
 
   # Windows (#14): native WinHTTP transport from the SDK (11.0.0-alpha.8+),
   # no libcurl. A required job like the others.
@@ -68,6 +70,8 @@ jobs:
         run: ./d8ctl.exe --help
       - name: Custom headers on the wire (loopback listener)
         run: ./scripts/test-wire.sh ./d8ctl.exe
+      - name: x-idempotency-key lookup after an ambiguous failure (loopback listener)
+        run: ./scripts/test-idempotency.sh ./d8ctl.exe
       - name: PowerShell completion answers a real Tab
         shell: pwsh
         run: |

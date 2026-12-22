@@ -127,7 +127,7 @@ d8ctl is built for agents and scripts, so its output is a contract (#16):
   (exit 2) listing the valid names — a typo never reaches the server, so a
   mutating command cannot create the resource and then hide its key.
   Undeclared fields the server sends are dropped. Not for non-JSON responses
-  (usage error) and never applied to errors. `--dry-run` shows the selection;
+  (usage error), nor for `x-idempotency-key` writes (their output may be the lookup response), and never applied to errors. `--dry-run` shows the selection;
   `--help` lists "Response fields" (`responseFields` in `--help --json`).
 
   ```sh
@@ -195,6 +195,28 @@ excluded from the MCP surface with no `x-cli`) are hidden from help and
 refused unless you pass `--operator`; `x-cli.exclude` removes them
 completely. Extension names are reserved against the built-ins (`cluster`,
 `profile`, `extension`, …). See `d8ctl extension --help`.
+
+### Safe retry: `x-idempotency-key`
+
+An operation that is idempotent on a key can say so, and name the read
+operation that returns the state for that key:
+
+```yaml
+x-idempotency-key:
+  field: issue       # body field, path or query parameter holding the key
+  lookup: getRun     # operationId of the lookup (same spec)
+  lookupParam: key   # its parameter; optional when it has one path parameter
+```
+
+Failures that provably did not apply (connect/TLS, 429, 503) are retried as
+usual. After an ambiguous failure (500, 502, 504, or a network error after
+the request may have been sent) d8ctl does not resend blindly: it calls the
+lookup with the key. Found (2xx): the request was **applied**, the lookup
+response is the output, and a warning says so. Not found (404): **not
+applied**, and the write is retried once if the retry limit allows. Any other lookup answer leaves the
+state unknown and reports the original error. Operations without the
+extension keep the plain retry and its "may have been applied" note. The
+built-in `cluster` namespace reads the extension too.
 
 **`x-cli` compatibility for spec authors.** An older d8ctl must keep working
 when your spec gains a hint it does not know. When d8ctl loads an extension
