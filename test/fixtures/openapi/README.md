@@ -5,6 +5,7 @@ spec-to-commands model (#8). Tests must use these files and never fetch a live s
 
 | File | Source | Fingerprint |
 | --- | --- | --- |
+| `nano-workforce-0.333.0.json` | `openapi.yaml` at tag `v0.333.0` of nanobpm/nano-workforce, converted to JSON, with the `servers: [{url: api}]` the instance serves | commit `b65c49dac1920d0ab01892995ffc3e8061bf930c` |
 | `nano-workforce-0.210.2.json` | `GET <app>/api-docs/openapi.json` on a Nano Workforce 0.210.2 instance | `/version` `gitSha` `56f0ff4c4a3a0d8a3cf68745b1f7b9bf539987da` |
 
 The nano-workforce spec is OpenAPI 3.0.3 with 52 operations and relative `servers: [{url: api}]`.
@@ -21,4 +22,4 @@ curl -sS <app>/api-docs/openapi.json \
   > test/fixtures/openapi/nano-workforce-X.Y.Z.json
 ```
 
-Once #961 ships, add an `x-cli`-bearing version alongside this one so both naming paths stay covered.
+0.333.0 carries `x-cli` and the list/dotted `x-idempotency-key` forms (#64).

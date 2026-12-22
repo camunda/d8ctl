@@ -56,8 +56,8 @@ Command toCommand(const ref ModelCommand c)
     r.nonJsonResponse = c.nonJsonResponse;
     r.tableSelection = c.tableSelection;
     with (c.idempotency)
-        r.idempotency = IdempotencyKey(field, lookup, lookupParam, lookupMethod, lookupPath,
-            lookupParamInPath, lookupKind, lookupRootServer);
+        r.idempotency = IdempotencyKey(fields.dup, lookup, lookupParam, lookupMethod, lookupPath,
+            lookupParamInPath, lookupKind, lookupRootServer, nested.dup);
     return r;
 }
 

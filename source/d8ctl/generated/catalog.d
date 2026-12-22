@@ -90,7 +90,7 @@ struct Command
     bool nonJsonResponse;
     /// The envelope's only open-object array: the table's rows (`--fields` keeps `object`).
     string tableSelection;
-    /// `x-idempotency-key` (d8ctl#42); `field` empty = none.
+    /// `x-idempotency-key` (d8ctl#42); `fields` empty = none.
     IdempotencyKey idempotency;
 }
 
@@ -98,7 +98,8 @@ struct Command
 /// lookup operation that says whether a request with that key was applied.
 struct IdempotencyKey
 {
-    string field;
+    /// Key selectors in preference order (d8ctl#64); dotted ones walk the body.
+    string[] fields;
     string lookup;
     string lookupParam;
     string lookupMethod;
@@ -106,6 +107,8 @@ struct IdempotencyKey
     bool lookupParamInPath;
     string lookupKind;
     bool lookupRootServer;
+    /// Per fields entry: a dotted walk into the body (true) or an exact input name (false).
+    bool[] nested;
 }
 
 /// A path or query parameter (d8ctl#39). `location` is `path` or `query`;
