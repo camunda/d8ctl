@@ -1778,6 +1778,28 @@ private ModelIdempotency idempotencyOf(Spec spec, ref OpInfo op, const ref Model
             if (m.lookupParamInPath || q != m.lookupParam)
                 throw new SpecModelException("x-idempotency-key lookup " ~ m.lookup
                     ~ " requires query parameter '" ~ q ~ "' the key cannot fill", at ~ "/lookup");
+        // Header and cookie parameters (path-item level or the operation's,
+        // `$ref`s resolved) are not modelled as flags: a required one is an
+        // input the key alone cannot supply.
+        {
+            auto item = spec.spec.get("paths").get(l.path);
+            J[] raw;
+            if (item !is null)
+            {
+                raw ~= itemsOf(item.get("parameters"));
+                auto lop = item.get(l.method.toLower);
+                if (lop !is null)
+                    raw ~= itemsOf(lop.get("parameters"));
+            }
+            foreach (i, p; raw)
+            {
+                auto r = resolveComponent(spec, p, "parameters", at ~ "/lookup");
+                const loc = r.get("in").orS("");
+                if ((loc == "header" || loc == "cookie") && truthy(r.get("required")))
+                    throw new SpecModelException("x-idempotency-key lookup " ~ m.lookup ~ " requires " ~ loc
+                        ~ " parameter '" ~ r.get("name").orS("") ~ "' the key cannot fill", at ~ "/lookup");
+            }
+        }
         const kind = kindOf(l);
         if (kind == "multipart")
             throw new SpecModelException("x-idempotency-key lookup " ~ m.lookup ~ " must not be multipart", at ~ "/lookup");
@@ -3162,6 +3184,25 @@ unittest
     assertThrown!SpecModelException(buildCatalog(withLookup(
         `{"get": {"operationId": "getRun", "parameters": [` ~ keyParam ~ `, {"name": "key", "in": "query",
           "required": true}], "responses": {}}}`)));
+    // Required header/cookie inputs (inline, `$ref`, path-item level) cannot be filled by the key.
+    assertThrown!SpecModelException(buildCatalog(withLookup(
+        `{"get": {"operationId": "getRun", "parameters": [` ~ keyParam ~ `, {"name": "X-Tenant", "in": "header",
+          "required": true}], "responses": {}}}`)));
+    assertThrown!SpecModelException(buildCatalog(withLookup(
+        `{"get": {"operationId": "getRun", "parameters": [` ~ keyParam ~ `, {"name": "s", "in": "cookie",
+          "required": true}], "responses": {}}}`)));
+    assertThrown!SpecModelException(buildCatalog(withLookup(
+        `{"parameters": [{"name": "X-Tenant", "in": "header", "required": true}],
+          "get": {"operationId": "getRun", "parameters": [` ~ keyParam ~ `], "responses": {}}}`)));
+    assertThrown!SpecModelException(buildCatalog(`{"servers": [{"url": "http://h/api"}],
+        "components": {"parameters": {"T": {"name": "X-Tenant", "in": "header", "required": true}}},
+        "paths": {"/runs/{key}": {"get": {"operationId": "getRun", "parameters": [` ~ keyParam ~ `,
+          {"$ref": "#/components/parameters/T"}], "responses": {}}},
+        "/runs": {"post": {"operationId": "startRun", "x-idempotency-key": {"field": "issue", "lookup": "getRun"},
+        "requestBody": {"content": {"application/json": {"schema": {"type": "object",
+          "properties": {"issue": {"type": "string"}}}}}}, "responses": {}}}}}`));
+    buildCatalog(withLookup(`{"get": {"operationId": "getRun", "parameters": [` ~ keyParam ~ `, {"name": "X-Opt",
+        "in": "header"}], "responses": {}}}`));
     // A key name declared both as a query parameter and a body field is ambiguous.
     assertThrown!SpecModelException(buildCatalog(`{"servers": [{"url": "http://h/api"}], "paths": {` ~ lookup ~ `,
         "/runs": {"post": {"operationId": "startRun", "x-idempotency-key": {"field": "issue", "lookup": "getRun"},

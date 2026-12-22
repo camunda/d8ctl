@@ -55,7 +55,7 @@ class Handler(BaseHTTPRequestHandler):
     def _handle(self):
         n = int(self.headers.get("Content-Length") or 0)
         raw = self.rfile.read(n) if n else b""
-        with open(sys.argv[2], "a", encoding="utf-8") as f:
+        with open(sys.argv[2], "a", encoding="utf-8", newline="\n") as f:
             f.write(f"{self.command} {self.path}\n")
         if self.path == "/openapi.json":
             return self._reply(200, spec(f"http://127.0.0.1:{self.server.server_address[1]}"))

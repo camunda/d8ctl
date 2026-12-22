@@ -124,7 +124,7 @@ d8ctl is built for agents and scripts, so its output is a contract (#16):
   (exit 2) listing the valid names — a typo never reaches the server, so a
   mutating command cannot create the resource and then hide its key.
   Undeclared fields the server sends are dropped. Not for non-JSON responses
-  (usage error) and never applied to errors. `--dry-run` shows the selection;
+  (usage error), nor for `x-idempotency-key` writes (their output may be the lookup response), and never applied to errors. `--dry-run` shows the selection;
   `--help` lists "Response fields" (`responseFields` in `--help --json`).
 
   ```sh

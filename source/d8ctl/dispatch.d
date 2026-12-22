@@ -122,6 +122,12 @@ string invoke(Transport client, const ref Result r, string headersJson = null, s
         if (c.kind != "json")
             throw new UsageException("--fields does not apply to " ~ c.operationId
                 ~ " (its response is " ~ c.kind ~ ", not JSON).");
+        // A keyed write may answer with its lookup's response after an
+        // ambiguous failure, whose shape the selection was not validated
+        // against: refuse the selection up front rather than vary the output.
+        if (c.idempotency.field.length)
+            throw new UsageException("--fields does not apply to " ~ c.operationId
+                ~ " (it has an x-idempotency-key, so its output may be the lookup response).");
         import d8ctl.output : validateFields;
 
         validateFields(c, r.flags.fields);
@@ -296,22 +302,31 @@ string idempotencyKeyValue(const Command* c, JSONValue body_, const string[strin
     const field = c.idempotency.field;
     if (!field.length)
         return null;
+    // A supplied but empty key would read as "no key" and allow a blind
+    // resend after an ambiguous failure: reject it in every location.
+    string supplied(string v)
+    {
+        if (!v.length)
+            throw new UsageException("the idempotency key '" ~ field ~ "' of " ~ c.operationId
+                ~ " must not be empty.");
+        return v;
+    }
     if (isPathParam(c, field))
     {
         foreach (i, p; pathNames)
-            if (p == field) return pathValues[i];
+            if (p == field) return supplied(pathValues[i]);
         return null;
     }
     if (isQueryFlag(c, field))
     {
-        if (auto v = field in named) return *v;
+        if (auto v = field in named) return supplied(*v);
         return null;
     }
     if (body_.type == JSONType.object)
         if (auto v = field in body_.objectNoRef)
         {
-            if (v.type == JSONType.string) return v.str;
-            if (v.type == JSONType.null_) return null;
+            if (v.type == JSONType.string) return supplied(v.str);
+            if (v.type == JSONType.null_) return supplied(null);
             return v.toString;
         }
     return null;
@@ -887,6 +902,7 @@ unittest
 /// not-sent classification keeps connect/TLS failures safely retryable.
 unittest
 {
+    import std.exception : assertThrown;
     import std.string : indexOf;
 
     auto c = new Command;
@@ -906,6 +922,16 @@ unittest
     c.pathParams = null;
     c.idempotency.field = "n";
     assert(idempotencyKeyValue(c, body_, null, null, null) == "2");
+    // A supplied empty key is rejected in every location, never read as absent.
+    c.idempotency.field = "issue";
+    assertThrown!UsageException(idempotencyKeyValue(c, parseJSON(`{"issue": ""}`), null, null, null));
+    assertThrown!UsageException(idempotencyKeyValue(c, parseJSON(`{"issue": null}`), null, null, null));
+    c.optionalQuery = ["issue"];
+    assertThrown!UsageException(idempotencyKeyValue(c, JSONValue(null), ["issue": ""], null, null));
+    c.optionalQuery = null;
+    c.pathParams = ["issue"];
+    assertThrown!UsageException(idempotencyKeyValue(c, JSONValue(null), null, ["issue"], [""]));
+    c.pathParams = null;
     c.idempotency.field = null;
     assert(idempotencyKeyValue(c, body_, null, null, null) is null);
 
