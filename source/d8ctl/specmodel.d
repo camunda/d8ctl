@@ -2093,7 +2093,11 @@ Catalog buildCatalog(Spec spec, string ns, ref CliCompat compat)
             c.tableSelection);
         c.nonJsonResponse = (c.kind == "json" || c.kind == "text") && successMediaNonJson(spec, op);
         {
-            auto hint = parseCliExt(op.vendorExtensions, where);
+            // Already validated (and its unknown keys reported) by the naming
+            // pass; re-read with the same leniency, quietly.
+            CliCompat quiet;
+            quiet.lenient = compat.lenient;
+            auto hint = parseCliExt(op.vendorExtensions, where, quiet, op.operationId);
             c.tableColumns = hint.tableColumns;
             c.tableHeaders = hint.tableHeaders;
             validateTableHint(c, where);
