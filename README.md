@@ -133,13 +133,42 @@ d8ctl is built for agents and scripts, so its output is a contract (#16):
   ```sh
   d8ctl cluster process-instances search --filter='{"state":"ACTIVE"}' --fields=processInstanceKey,startDate
   ```
+- **`--output=table`** prints a JSON response as an aligned table on stdout
+  instead of JSON (JSON stays the default). Rows are a top-level array, the
+  items of an `items`-style envelope (`page` and other fields are not shown),
+  or the response object as one row. Columns are `--columns=a,b.c` (dotted
+  item paths, checked against the item schema before the request is sent;
+  a path may not reach inside an array, which shows as one JSON cell),
+  else the operation's `x-cli.table.columns` hint, else the first six scalar
+  item fields. Lines are cut to the terminal width (`…`); piped output is not
+  cut. Cells: strings bare, null empty, objects and arrays as compact JSON.
+  Wide characters count two columns. `--fields` does not combine with it
+  (use `--columns`). When an operation has its own `columns` (or
+  `table-columns`) query or body input, that flag sets the input; use
+  `--output=table:a,b.c`, which no request input can own. Operations whose
+  success response is declared non-JSON (XML, binary) reject `--output=table`
+  before sending.
+  Errors keep their usual format. Spec authors set the columns per operation:
+
+  ```json
+  "x-cli": {"table": {"columns": ["key", {"path": "spec.name", "header": "NAME"}]}}
+  ```
+
+  The `x-cli.table` hint is honoured for runtime extensions only for now: the
+  pinned `camunda-schema-bundler` rejects it in the cluster spec (tracked in
+  https://github.com/camunda/camunda-schema-bundler/issues/81). Cluster
+  operations use `--columns` or the default columns.
+
+  ```sh
+  d8ctl cluster process-instances search --output=table --columns=processInstanceKey,state,processDefinitionId
+  ```
 - **`--help --json`** describes commands as JSON. On a command, it gives the
   invocation, operation, positional arguments, flags (query and body, with
   type and required), whether `--body` is accepted, and the output kind. On a
   namespace, resource or the root, it lists command summaries
   (`d8ctl --help --json` lists them all).
 
-`--pretty`, `--compact`, `--output` and `--json` are reserved global flags.
+`--pretty`, `--compact`, `--output`, `--columns` and `--json` are reserved global flags.
 
 ## Runtime extensions
 

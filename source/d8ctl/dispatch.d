@@ -30,7 +30,8 @@ string substitutePath(string path, const string[] names, const string[] values)
 }
 
 string invoke(Transport client, const ref Result r, string headersJson = null, string baseUrl = null,
-    bool pretty = true, RetryStats stats = oneShotStats(), Transport lookupClient = null)
+    bool pretty = true, RetryStats stats = oneShotStats(), size_t tableWidth = 0,
+    Transport lookupClient = null)
 {
     auto c = r.command;
     if (c is null) throw new UsageException("no command");
@@ -64,6 +65,25 @@ string invoke(Transport client, const ref Result r, string headersJson = null, s
     string[string] named;
     foreach (k, v; r.flags.named)
         named[k] = v;
+
+    // --columns (#44) is a table option unless the operation declares a
+    // request input named `columns`: then the request input wins, so adding
+    // table output never breaks an existing operation (--table-columns likewise);
+    // --output=table:a,b is the spelling that never collides.
+    string[] columns = r.flags.tableColumns.dup;
+    foreach (sel; [["columns", r.flags.columnsRaw], ["table-columns", r.flags.tableColumnsRaw]])
+    {
+        if (sel[1] is null)
+            continue;
+        if (declaresInput(c, sel[0]))
+        {
+            if (sel[0] in named)
+                throw new UsageException("'" ~ sel[0] ~ "' was given twice.");
+            named[sel[0]] = sel[1];
+        }
+        else
+            columns ~= splitColumns(sel[1], "--" ~ sel[0]);
+    }
     string[] pathNames, pathValues;
     foreach (i, p; posNames[0 .. r.positionals.length])
     {
@@ -133,6 +153,34 @@ string invoke(Transport client, const ref Result r, string headersJson = null, s
         validateFields(c, r.flags.fields);
     }
 
+    // --output=table (#44): JSON responses only (a schema-free `text`
+    // response is parsed as JSON at render time); --columns is checked
+    // against the item schema up front, like --fields.
+    if (columns.length && !r.flags.table)
+        throw new UsageException("--columns needs --output=table.");
+    if (r.flags.table)
+    {
+        // Known non-JSON (XML, octet-stream): fail before a write can land.
+        if (c.nonJsonResponse)
+            throw new UsageException("--output=table does not apply to " ~ c.operationId
+                ~ " (its success response media type is not JSON).");
+        if (c.kind != "json" && c.kind != "text")
+            throw new UsageException("--output=table does not apply to " ~ c.operationId
+                ~ " (its response is " ~ c.kind ~ ", not JSON).");
+        // --fields trims the response before rendering, so it could drop the
+        // very values the table shows: --columns is the table's selection.
+        if (r.flags.fields.length)
+            throw new UsageException("--fields does not combine with --output=table; use --columns.");
+        // A keyed write may answer with its lookup's response (JSON/text, not
+        // validated against this item schema): refuse the table up front.
+        if (c.idempotency.field.length)
+            throw new UsageException("--output=table does not apply to " ~ c.operationId
+                ~ " (it has an x-idempotency-key, so its output may be the lookup response).");
+        import d8ctl.output : validateColumns;
+
+        validateColumns(c, columns);
+    }
+
     if (r.flags.dryRun)
         return formatDryRun(c, path, query, body_, headersJson, baseUrl, r.flags.fields);
 
@@ -161,15 +209,65 @@ string invoke(Transport client, const ref Result r, string headersJson = null, s
         return "";
     }
     if (c.kind == "text")
-        return retrying!string(client, stats, c.method,
+    {
+        auto text = retrying!string(client, stats, c.method,
             () => client.requestText(c.method, path, body_, query, server));
+        if (!r.flags.table)
+            return text;
+        // A success response without a schema: render it if it is JSON.
+        import d8ctl.output : renderTable;
+        import std.json : JSONException, parseJSON;
+        JSONValue parsed;
+        try parsed = parseJSON(text);
+        catch (JSONException)
+            throw new UsageException("--output=table: the response of " ~ c.operationId ~ " is not JSON.");
+        return renderTable(parsed, c, columns, tableWidth);
+    }
     auto payload = retrying!JSONValue(client, stats, c.method,
         () => client.requestJson(c.method, path, body_, query, server));
     // The response unchanged: the spec is the output schema (#16) — except
     // --fields, which trims it client-side to the schema's names (#21).
     import d8ctl.output : formatJson, selectFields;
     auto out_ = r.flags.fields.length ? selectFields(payload, r.flags.fields, c) : payload;
+    if (r.flags.table)
+    {
+        import d8ctl.output : renderTable;
+
+        // The full table, final newline included: a last row of empty cells
+        // is a blank line that must survive (writeResult adds none).
+        return renderTable(out_, c, columns, tableWidth);
+    }
     return formatJson(out_, pretty);
+}
+
+/// True when `c` takes a named request input (query or top-level body
+/// field) called `name`. Path parameters are positional: they own no flag.
+bool declaresInput(const(Command)* c, string name)
+{
+    import std.algorithm.searching : canFind;
+
+    if (c.requiredQuery.canFind(name) || c.optionalQuery.canFind(name))
+        return true;
+    foreach (f; c.bodyFields)
+        if (f.name == name)
+            return true;
+    return false;
+}
+
+/// `--columns=a, b.c` split and trimmed; an empty entry is a usage error.
+private string[] splitColumns(string raw, string flag)
+{
+    import std.algorithm.iteration : map;
+    import std.array : array, split;
+    import std.string : strip;
+
+    if (!raw.strip.length)
+        throw new UsageException(flag ~ ": empty column list");
+    auto cols = raw.split(",").map!(x => x.strip).array;
+    foreach (col; cols)
+        if (!col.length)
+            throw new UsageException(flag ~ ": empty column name in '" ~ raw ~ "'");
+    return cols;
 }
 
 // ---- CLI retry window (#29) ----

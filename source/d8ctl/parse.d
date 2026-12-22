@@ -55,6 +55,19 @@ struct Flags
     /// `--fields=a,b.c`: response field selection (#21), comma-separated and
     /// trimmed at parse time; empty entries are a usage error.
     string[] fields;
+    /// `--output=table` (#44): render the response as an aligned table.
+    bool table;
+    /// The raw `--columns=a,b.c` value (#44; null when not given): table
+    /// columns, split and checked by dispatch, which knows the command. When
+    /// the command declares a request input named `columns`, the value binds
+    /// to that input instead; `--output=table:a,b` is the spelling that never
+    /// collides.
+    string columnsRaw;
+    /// `--table-columns=a,b.c` (#44), raw: like `--columns`, a request input
+    /// of that name owns it.
+    string tableColumnsRaw;
+    /// `--output=table:a,b.c` (#44): table columns, never a request input.
+    string[] tableColumns;
 }
 
 enum Kind
@@ -167,10 +180,30 @@ Result parse(string[] args, string cfgDir)
             auto v = a[9 .. $];
             if (v == "json") flags.errorFormat = ErrorFormat.json;
             else if (v == "text") flags.errorFormat = ErrorFormat.text;
+            else if (v == "table") flags.table = true;
+            else if (v.startsWith("table:"))
+            {
+                // `--output=table:a,b.c` (#44): the selector no request input can own.
+                import std.algorithm.iteration : map;
+                import std.array : array, split;
+                import std.string : strip;
+
+                flags.table = true;
+                foreach (f; v[6 .. $].split(",").map!(x => x.strip).array)
+                {
+                    if (!f.length)
+                    {
+                        r.kind = Kind.error;
+                        r.message = "--output=table: empty column name in '" ~ v[6 .. $] ~ "'";
+                        return r;
+                    }
+                    flags.tableColumns ~= f;
+                }
+            }
             else
             {
                 r.kind = Kind.error;
-                r.message = "unknown --output=" ~ v ~ " (expected json or text)";
+                r.message = "unknown --output=" ~ v ~ " (expected json, text or table)";
                 return r;
             }
             continue;
@@ -198,19 +231,33 @@ Result parse(string[] args, string cfgDir)
             flags.bodyJson = a[7 .. $];
             continue;
         }
-        if (a.startsWith("--fields="))
+        if (a.startsWith("--fields=") || a.startsWith("--columns=") || a.startsWith("--table-columns="))
         {
             import std.algorithm.iteration : map;
             import std.array : array, split;
-            import std.string : strip;
+            import std.string : indexOf, strip;
 
-            auto raw = a[9 .. $];
+            const eq = a.indexOf('=');
+            const name = a[0 .. eq];
+            auto raw = a[eq + 1 .. $];
+            // Either may be a request input's flag: dispatch decides (#44).
+            if (name == "--columns")
+            {
+                flags.columnsRaw = raw;
+                continue;
+            }
+            if (name == "--table-columns")
+            {
+                flags.tableColumnsRaw = raw;
+                continue;
+            }
             foreach (f; raw.split(",").map!(x => x.strip).array)
             {
                 if (!f.length)
                 {
                     r.kind = Kind.error;
-                    r.message = "--fields: empty field name in '" ~ raw ~ "'";
+                    r.message = name ~ ": empty " ~ (name == "--fields" ? "field" : "column")
+                        ~ " name in '" ~ raw ~ "'";
                     return r;
                 }
                 flags.fields ~= f;
@@ -246,7 +293,7 @@ Result parse(string[] args, string cfgDir)
             if (eq < 0)
             {
                 if (rest.startsWith("camunda-") || rest == "profile" || rest == "header" || rest == "output"
-                    || rest == "fields")
+                    || rest == "fields" || rest == "columns" || rest == "table-columns")
                 {
                     r.kind = Kind.error;
                     r.message = "flag --" ~ rest ~ " needs a value (--" ~ rest ~ "=…)";
@@ -289,6 +336,19 @@ Result parse(string[] args, string cfgDir)
     if (pos.length >= 2 && (pos[1] == "profile" || pos[1] == "profiles")
         && ["list", "show", "add", "use", "remove", "rm", "delete"].canFind(pos[0]))
         pos = ["profile", pos[0]] ~ pos[2 .. $];
+
+    if (pos[0] == "profile" || pos[0] == "extension" || pos[0] == "extensions")
+    {
+        // Built-in subcommands render no response table: reject the table
+        // output and its column selectors before any of them runs.
+        if (!flags.help && (flags.table || flags.columnsRaw !is null || flags.tableColumnsRaw !is null))
+        {
+            r.kind = Kind.error;
+            r.message = "--output=table, --columns and --table-columns apply to API commands, not `"
+                ~ pos[0] ~ "`";
+            return r;
+        }
+    }
 
     if (pos[0] == "profile")
     {
@@ -503,6 +563,25 @@ unittest
 
     auto h = parse(["--help"]);
     assert(h.kind == Kind.helpRoot);
+
+    // --output=table / --columns (#44); the space form works for --output too.
+    auto t = parse(["cluster", "topology", "get", "--output", "table", "--columns= nodeId ,host"]);
+    assert(t.kind == Kind.invoke && t.flags.table && t.flags.columnsRaw == " nodeId ,host");
+    assert(t.flags.errorFormat == ErrorFormat.init, "table leaves the error format alone");
+    assert(parse(["cluster", "topology", "get", "--output=table:a,,b"]).kind == Kind.error);
+    assert(parse(["cluster", "topology", "get", "--columns"]).kind == Kind.error);
+    auto tc = parse(["cluster", "topology", "get", "--table-columns=a,b", "--columns=x"]);
+    assert(tc.flags.tableColumnsRaw == "a,b" && tc.flags.columnsRaw == "x");
+    auto oc = parse(["cluster", "topology", "get", "--output=table: a ,b.c"]);
+    assert(oc.flags.table && oc.flags.tableColumns == ["a", "b.c"]);
+    assert(parse(["cluster", "topology", "get", "--table-columns"]).kind == Kind.error);
+    // Built-in subcommands reject table output and column selectors (usage error).
+    assert(parse(["extension", "remove", "e", "--columns=name"]).kind == Kind.error);
+    assert(parse(["extension", "list", "--table-columns="]).kind == Kind.error);
+    assert(parse(["profile", "remove", "p", "--columns=name"]).kind == Kind.error);
+    assert(parse(["profile", "list", "--output=table"]).kind == Kind.error);
+    assert(parse(["extension", "list", "--output=table:a"]).kind == Kind.error);
+    assert(parse(["list", "profiles", "--output", "table"]).kind == Kind.error);
 
     auto n = parse(["cluster"]);
     assert(n.kind == Kind.helpNs);

@@ -13,7 +13,7 @@ import d8ctl.help;
 import d8ctl.parse;
 import d8ctl.output;
 import d8ctl.profiles;
-import d8ctl.safeio : isTerminal, stdErr, stdOut;
+import d8ctl.safeio : isTerminal, stdErr, stdOut, terminalColumns;
 
 int run(string[] args)
 {
@@ -145,7 +145,7 @@ int run(string[] args, Dirs dirs)
             // Transport.fromEnv still sends them — show them either way.
             auto previewHeaders = conn.overrides.get(headersKey,
                 environment.get(headersKey, null));
-            writeResult(invoke(client, r, previewHeaders, null, prettyJson(r), stats));
+            writeResult(invoke(client, r, previewHeaders, null, prettyJson(r), stats, terminalColumns(stdOut)));
             idempotencyWarning(r, stats);
             return 0;
         }
@@ -443,7 +443,7 @@ private int invokeExtension(Dirs dirs, const ref Sources sources, const ref Resu
             r.flags.headers, lookupBase));
         lookupClient.userAgent = "d8ctl/" ~ cliVersion;
     }
-    writeResult(invoke(client, r, previewHeaders, base, prettyJson(r), stats, lookupClient));
+    writeResult(invoke(client, r, previewHeaders, base, prettyJson(r), stats, terminalColumns(stdOut), lookupClient));
     idempotencyWarning(r, stats);
     return 0;
 }
