@@ -138,6 +138,30 @@ struct ModelCommand
     /// item fields); `multi` targets carry the array names, each with its
     /// items' fields as children.
     ModelResponseField[] responseFields;
+    /// `x-idempotency-key` (d8ctl#42), resolved against its lookup
+    /// operation; `field` empty = the operation has none.
+    ModelIdempotency idempotency;
+}
+
+/// The `x-idempotency-key` operation extension (d8ctl#42): the request input
+/// holding the key, and the read operation that tells whether a request with
+/// that key was applied. The lookup is resolved at build time so the
+/// dispatcher needs no second catalog lookup.
+struct ModelIdempotency
+{
+    /// Body field, path or query parameter holding the key.
+    string field;
+    /// operationId of the lookup.
+    string lookup;
+    /// The lookup parameter the key binds to.
+    string lookupParam;
+    string lookupMethod;
+    string lookupPath;
+    /// Whether `lookupParam` is a path parameter (else a query parameter).
+    bool lookupParamInPath;
+    /// `json`, `void` or `text`.
+    string lookupKind;
+    bool lookupRootServer;
 }
 
 /// The command model of a whole spec.
@@ -1687,9 +1711,81 @@ Catalog buildCatalog(Spec spec, string ns = "cluster")
                 op.requiredQuery ~ op.optionalQuery, fields, true, op.vendorExtensions);
             validatePositionalNames(in_, c.positional, where);
         }
+        c.idempotency = idempotencyOf(spec, op, c, ops, where);
         cat.commands ~= c;
     }
     return cat;
+}
+
+/// Read and validate `x-idempotency-key` (d8ctl#42):
+/// `{field, lookup, lookupParam?}`. `field` must be a top-level body field,
+/// path or query parameter of the operation; `lookup` an operationId of the
+/// same spec with a `lookupParam` path or query parameter (optional when the
+/// lookup has exactly one path parameter). Untrusted input fails closed.
+private ModelIdempotency idempotencyOf(Spec spec, ref OpInfo op, const ref ModelCommand c,
+    OpInfo[] ops, string where)
+{
+    import std.algorithm.searching : canFind;
+
+    ModelIdempotency m;
+    auto x = op.vendorExtensions.get("x-idempotency-key");
+    if (x is null)
+        return m;
+    const at = where ~ "/x-idempotency-key";
+    if (!x.isObj)
+        throw new SpecModelException("x-idempotency-key must be an object", at);
+    foreach (k; keysOf(x))
+    {
+        if (k != "field" && k != "lookup" && k != "lookupParam")
+            throw new SpecModelException("unknown x-idempotency-key key '" ~ k ~ "'", at ~ "/" ~ pointerEscape(k));
+        if (!x.fields[k].isStr || !x.fields[k].text.length)
+            throw new SpecModelException("x-idempotency-key." ~ k ~ " must be a non-empty string", at ~ "/" ~ k);
+    }
+    m.field = x.get("field").orS("");
+    m.lookup = x.get("lookup").orS("");
+    m.lookupParam = x.get("lookupParam").orS("");
+    if (!m.field.length || !m.lookup.length)
+        throw new SpecModelException("x-idempotency-key needs field and lookup", at);
+    const(string)[] inputs = c.pathParams ~ c.requiredQuery ~ c.optionalQuery;
+    foreach (f; c.bodyFields)
+        inputs ~= f.name;
+    if (!inputs.canFind(m.field))
+        throw new SpecModelException("x-idempotency-key.field '" ~ m.field ~ "' is not a body field or parameter of "
+            ~ op.operationId, at ~ "/field");
+    foreach (ref l; ops)
+    {
+        if (l.operationId != m.lookup)
+            continue;
+        if (!m.lookupParam.length)
+        {
+            if (l.pathParams.length != 1)
+                throw new SpecModelException("x-idempotency-key.lookupParam is required: " ~ m.lookup
+                    ~ " does not have exactly one path parameter", at);
+            m.lookupParam = l.pathParams[0];
+        }
+        m.lookupParamInPath = l.pathParams.canFind(m.lookupParam);
+        if (!m.lookupParamInPath && !(l.requiredQuery ~ l.optionalQuery).canFind(m.lookupParam))
+            throw new SpecModelException("x-idempotency-key.lookupParam '" ~ m.lookupParam
+                ~ "' is not a parameter of " ~ m.lookup, at ~ "/lookupParam");
+        foreach (p; l.pathParams)
+            if (p != m.lookupParam)
+                throw new SpecModelException("x-idempotency-key lookup " ~ m.lookup
+                    ~ " has path parameter '" ~ p ~ "' the key cannot fill", at ~ "/lookup");
+        foreach (q; l.requiredQuery)
+            if (q != m.lookupParam)
+                throw new SpecModelException("x-idempotency-key lookup " ~ m.lookup
+                    ~ " requires query parameter '" ~ q ~ "' the key cannot fill", at ~ "/lookup");
+        const kind = kindOf(l);
+        if (kind == "multipart")
+            throw new SpecModelException("x-idempotency-key lookup " ~ m.lookup ~ " must not be multipart", at ~ "/lookup");
+        m.lookupMethod = l.method.toUpper;
+        m.lookupPath = l.path;
+        m.lookupKind = kind;
+        m.lookupRootServer = isRootServer(spec, l);
+        return m;
+    }
+    throw new SpecModelException("x-idempotency-key.lookup '" ~ m.lookup ~ "' is not an operation of this spec",
+        at ~ "/lookup");
 }
 
 /// The bundler's `cli` naming for one metadata operation. `cli: null` means
@@ -1951,6 +2047,16 @@ private string dVariants(const ModelVariant[] vs)
     return "[" ~ parts.join(", ") ~ "]";
 }
 
+private string dIdempotency(const ref ModelIdempotency m)
+{
+    if (!m.field.length)
+        return "IdempotencyKey.init";
+    return "IdempotencyKey(" ~ dString(m.field) ~ ", " ~ dString(m.lookup) ~ ", " ~ dString(m.lookupParam)
+        ~ ", " ~ dString(m.lookupMethod) ~ ", " ~ dString(m.lookupPath) ~ ", "
+        ~ (m.lookupParamInPath ? "true" : "false") ~ ", " ~ dString(m.lookupKind) ~ ", "
+        ~ (m.lookupRootServer ? "true" : "false") ~ ")";
+}
+
 /// Render `cat` as the D source of `d8ctl.generated.catalog`; `generator` names the script in the header.
 string renderCatalogModule(const ref Catalog cat, string generator)
 {
@@ -1967,7 +2073,7 @@ string renderCatalogModule(const ref Catalog cat, string generator)
                 c.rootServer ? "true" : "false", c.operatorOnly ? "true" : "false",
                 dStringArray(c.positional), dPaths(c.paths),
                 dString(c.responseTarget), dString(c.selection), dResponseFields(c.responseFields),
-                dVariants(c.variants), dParams(c.params)])
+                dVariants(c.variants), dParams(c.params), dIdempotency(c.idempotency)])
             rows.put("        " ~ v ~ ",\n");
         rows.put("    ),");
     }
@@ -2060,6 +2166,22 @@ struct Command
     BodyVariant[] variants;
     /// Typed path + query parameters (d8ctl#39), in spec order.
     ParamField[] params;
+    /// ` ~ "`x-idempotency-key`" ~ ` (d8ctl#42); ` ~ "`field`" ~ ` empty = none.
+    IdempotencyKey idempotency;
+}
+
+/// ` ~ "`x-idempotency-key`" ~ ` (d8ctl#42): the input holding the key and the resolved
+/// lookup operation that says whether a request with that key was applied.
+struct IdempotencyKey
+{
+    string field;
+    string lookup;
+    string lookupParam;
+    string lookupMethod;
+    string lookupPath;
+    bool lookupParamInPath;
+    string lookupKind;
+    bool lookupRootServer;
 }
 
 /// A path or query parameter (d8ctl#39). ` ~ "`location`" ~ ` is ` ~ "`path` or `query`" ~ `;
@@ -2971,4 +3093,42 @@ unittest
            "cli": {"resource": "why", "verb": "show", "command": ["why", "show"], "aliases": [],
                    "audience": "public", "positional": []}}]}`);
     assert(cat.commands.length == 1 && cat.commands[0].paths == [["why", "show"]]);
+}
+
+/// x-idempotency-key (d8ctl#42): resolved against its lookup; malformed fails closed.
+unittest
+{
+    import std.exception : assertThrown;
+
+    enum lookup = `"/runs/{key}": {"get": {"operationId": "getRun",
+        "parameters": [{"name": "key", "in": "path", "required": true}], "responses": {}}}`;
+    string spec(string ext)
+    {
+        return `{"servers": [{"url": "http://h/api"}], "paths": {` ~ lookup ~ `,
+            "/runs": {"post": {"operationId": "startRun", "x-idempotency-key": ` ~ ext ~ `,
+            "requestBody": {"content": {"application/json": {"schema": {"type": "object",
+              "properties": {"issue": {"type": "string"}}}}}}, "responses": {}}}}}`;
+    }
+
+    auto cat = buildCatalog(spec(`{"field": "issue", "lookup": "getRun"}`), null, "nwf");
+    foreach (c; cat.commands)
+    {
+        if (c.operationId == "getRun")
+        {
+            assert(!c.idempotency.field.length);
+            continue;
+        }
+        assert(c.idempotency.field == "issue" && c.idempotency.lookup == "getRun");
+        assert(c.idempotency.lookupParam == "key" && c.idempotency.lookupParamInPath);
+        assert(c.idempotency.lookupMethod == "GET" && c.idempotency.lookupPath == "/runs/{key}");
+        assert(c.idempotency.lookupKind.length && c.idempotency.lookupKind != "multipart");
+    }
+    // Unknown field, unknown lookup, unknown lookupParam, unknown key, wrong types.
+    assertThrown!SpecModelException(buildCatalog(spec(`{"field": "nope", "lookup": "getRun"}`)));
+    assertThrown!SpecModelException(buildCatalog(spec(`{"field": "issue", "lookup": "nope"}`)));
+    assertThrown!SpecModelException(buildCatalog(spec(`{"field": "issue", "lookup": "getRun", "lookupParam": "x"}`)));
+    assertThrown!SpecModelException(buildCatalog(spec(`{"field": "issue", "lookup": "getRun", "extra": "x"}`)));
+    assertThrown!SpecModelException(buildCatalog(spec(`{"field": 1, "lookup": "getRun"}`)));
+    assertThrown!SpecModelException(buildCatalog(spec(`{"lookup": "getRun"}`)));
+    assertThrown!SpecModelException(buildCatalog(spec(`"issue"`)));
 }

@@ -80,6 +80,22 @@ struct Command
     BodyVariant[] variants;
     /// Typed path + query parameters (d8ctl#39), in spec order.
     ParamField[] params;
+    /// `x-idempotency-key` (d8ctl#42); `field` empty = none.
+    IdempotencyKey idempotency;
+}
+
+/// `x-idempotency-key` (d8ctl#42): the input holding the key and the resolved
+/// lookup operation that says whether a request with that key was applied.
+struct IdempotencyKey
+{
+    string field;
+    string lookup;
+    string lookupParam;
+    string lookupMethod;
+    string lookupPath;
+    bool lookupParamInPath;
+    string lookupKind;
+    bool lookupRootServer;
 }
 
 /// A path or query parameter (d8ctl#39). `location` is `path` or `query`;
@@ -128,6 +144,7 @@ immutable Command[] catalog = [
         [ResponseField("agentDefinitionKey", "string", null), ResponseField("agentType", "string", null), ResponseField("name", "string", null), ResponseField("elementId", "string", null), ResponseField("processDefinitionId", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("processDefinitionVersion", "integer", null), ResponseField("processDefinitionVersionTag", "string", null), ResponseField("tenantId", "string", null)],
         null,
         [ParamField("agentDefinitionKey", "path", "string", true, "The assigned key of the agent definition, which acts as a unique identifier for this agent definition.", null, "", "2251799813691958")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchAgentDefinitions",
@@ -153,6 +170,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("agentDefinitionKey", "string", null), ResponseField("agentType", "string", null), ResponseField("name", "string", null), ResponseField("elementId", "string", null), ResponseField("processDefinitionId", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("processDefinitionVersion", "integer", null), ResponseField("processDefinitionVersionTag", "string", null), ResponseField("tenantId", "string", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "createAgentInstance",
@@ -178,6 +196,7 @@ immutable Command[] catalog = [
         [ResponseField("agentInstanceKey", "string", null), ResponseField("createdHistory", "array", [ResponseField("historyItemId", "string", null), ResponseField("historyItemKey", "string", null), ResponseField("isDuplicate", "boolean", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getAgentInstance",
@@ -203,6 +222,7 @@ immutable Command[] catalog = [
         [ResponseField("agentInstanceKey", "string", null), ResponseField("agentDefinitionKey", "string", null), ResponseField("status", "string", null), ResponseField("definition", "object", [ResponseField("model", "string", null), ResponseField("provider", "string", null), ResponseField("systemPrompt", "array", [ResponseField("contentType", "string", null), ResponseField("text", "string", null), ResponseField("documentReference", "object", [ResponseField("camunda.document.type", "string", null), ResponseField("storeId", "string", null), ResponseField("documentId", "string", null), ResponseField("contentHash", "string", null), ResponseField("metadata", "object", [ResponseField("contentType", "string", null), ResponseField("fileName", "string", null), ResponseField("expiresAt", "string", null), ResponseField("size", "integer", null), ResponseField("processDefinitionId", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("customProperties", "object", null)])]), ResponseField("object", "json", null)])]), ResponseField("metrics", "object", [ResponseField("inputTokens", "integer", null), ResponseField("outputTokens", "integer", null), ResponseField("reasoningTokenCount", "integer", null), ResponseField("cacheCreationTokenCount", "integer", null), ResponseField("cacheReadTokenCount", "integer", null), ResponseField("modelCalls", "integer", null), ResponseField("toolCalls", "integer", null)]), ResponseField("limits", "object", [ResponseField("maxModelCalls", "integer", null), ResponseField("maxToolCalls", "integer", null), ResponseField("maxTokens", "integer", null)]), ResponseField("tools", "array", [ResponseField("name", "string", null), ResponseField("description", "string", null), ResponseField("elementId", "string", null)]), ResponseField("elementId", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("processDefinitionId", "string", null), ResponseField("processDefinitionVersion", "integer", null), ResponseField("processDefinitionVersionTag", "string", null), ResponseField("tenantId", "string", null), ResponseField("creationDate", "string", null), ResponseField("lastUpdatedDate", "string", null), ResponseField("completionDate", "string", null), ResponseField("elementInstanceKeys", "array", null)],
         null,
         [ParamField("agentInstanceKey", "path", "string", true, "The key of the agent instance to retrieve.", null, "", "4503599627370496")],
+        IdempotencyKey.init,
     ),
     Command(
         "updateAgentInstance",
@@ -228,6 +248,7 @@ immutable Command[] catalog = [
         [ResponseField("createdHistory", "array", [ResponseField("historyItemId", "string", null), ResponseField("historyItemKey", "string", null), ResponseField("isDuplicate", "boolean", null)])],
         null,
         [ParamField("agentInstanceKey", "path", "string", true, "The key of the agent instance to update.", null, "", "4503599627370496")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchAgentInstances",
@@ -253,6 +274,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("agentInstanceKey", "string", null), ResponseField("agentDefinitionKey", "string", null), ResponseField("status", "string", null), ResponseField("definition", "object", [ResponseField("model", "string", null), ResponseField("provider", "string", null), ResponseField("systemPrompt", "array", [ResponseField("contentType", "string", null), ResponseField("text", "string", null), ResponseField("documentReference", "object", [ResponseField("camunda.document.type", "string", null), ResponseField("storeId", "string", null), ResponseField("documentId", "string", null), ResponseField("contentHash", "string", null), ResponseField("metadata", "object", [ResponseField("contentType", "string", null), ResponseField("fileName", "string", null), ResponseField("expiresAt", "string", null), ResponseField("size", "integer", null), ResponseField("processDefinitionId", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("customProperties", "object", null)])]), ResponseField("object", "json", null)])]), ResponseField("metrics", "object", [ResponseField("inputTokens", "integer", null), ResponseField("outputTokens", "integer", null), ResponseField("reasoningTokenCount", "integer", null), ResponseField("cacheCreationTokenCount", "integer", null), ResponseField("cacheReadTokenCount", "integer", null), ResponseField("modelCalls", "integer", null), ResponseField("toolCalls", "integer", null)]), ResponseField("limits", "object", [ResponseField("maxModelCalls", "integer", null), ResponseField("maxToolCalls", "integer", null), ResponseField("maxTokens", "integer", null)]), ResponseField("tools", "array", [ResponseField("name", "string", null), ResponseField("description", "string", null), ResponseField("elementId", "string", null)]), ResponseField("elementId", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("processDefinitionId", "string", null), ResponseField("processDefinitionVersion", "integer", null), ResponseField("processDefinitionVersionTag", "string", null), ResponseField("tenantId", "string", null), ResponseField("creationDate", "string", null), ResponseField("lastUpdatedDate", "string", null), ResponseField("completionDate", "string", null), ResponseField("elementInstanceKeys", "array", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "searchAgentInstanceHistory",
@@ -278,6 +300,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("historyItemKey", "string", null), ResponseField("historyItemId", "string", null), ResponseField("agentInstanceKey", "string", null), ResponseField("elementInstanceKey", "string", null), ResponseField("jobKey", "string", null), ResponseField("jobLeaseToken", "string", null), ResponseField("loopIteration", "integer", null), ResponseField("role", "string", null), ResponseField("content", "array", [ResponseField("contentType", "string", null), ResponseField("text", "string", null), ResponseField("documentReference", "object", [ResponseField("camunda.document.type", "string", null), ResponseField("storeId", "string", null), ResponseField("documentId", "string", null), ResponseField("contentHash", "string", null), ResponseField("metadata", "object", [ResponseField("contentType", "string", null), ResponseField("fileName", "string", null), ResponseField("expiresAt", "string", null), ResponseField("size", "integer", null), ResponseField("processDefinitionId", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("customProperties", "object", null)])]), ResponseField("object", "json", null)]), ResponseField("toolCalls", "array", [ResponseField("toolCallId", "string", null), ResponseField("toolName", "string", null), ResponseField("elementId", "string", null), ResponseField("arguments", "object", null)]), ResponseField("metrics", "object", [ResponseField("inputTokens", "integer", null), ResponseField("outputTokens", "integer", null), ResponseField("reasoningTokenCount", "integer", null), ResponseField("cacheCreationTokenCount", "integer", null), ResponseField("cacheReadTokenCount", "integer", null), ResponseField("durationMs", "integer", null)]), ResponseField("commitStatus", "string", null), ResponseField("producedAt", "string", null), ResponseField("tools", "array", [ResponseField("name", "string", null), ResponseField("description", "string", null), ResponseField("elementId", "string", null)]), ResponseField("model", "string", null), ResponseField("provider", "string", null), ResponseField("limits", "object", [ResponseField("maxModelCalls", "integer", null), ResponseField("maxToolCalls", "integer", null), ResponseField("maxTokens", "integer", null)]), ResponseField("systemPrompt", "array", [ResponseField("contentType", "string", null), ResponseField("text", "string", null), ResponseField("documentReference", "object", [ResponseField("camunda.document.type", "string", null), ResponseField("storeId", "string", null), ResponseField("documentId", "string", null), ResponseField("contentHash", "string", null), ResponseField("metadata", "object", [ResponseField("contentType", "string", null), ResponseField("fileName", "string", null), ResponseField("expiresAt", "string", null), ResponseField("size", "integer", null), ResponseField("processDefinitionId", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("customProperties", "object", null)])]), ResponseField("object", "json", null)])])],
         null,
         [ParamField("agentInstanceKey", "path", "string", true, "The key of the agent instance whose history to search.", null, "", "4503599627370496")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchAuditLogs",
@@ -303,6 +326,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("auditLogKey", "string", null), ResponseField("entityKey", "string", null), ResponseField("entityType", "string", null), ResponseField("operationType", "string", null), ResponseField("batchOperationKey", "string", null), ResponseField("batchOperationType", "string", null), ResponseField("timestamp", "string", null), ResponseField("actorId", "string", null), ResponseField("actorType", "string", null), ResponseField("agentElementId", "string", null), ResponseField("tenantId", "string", null), ResponseField("result", "string", null), ResponseField("category", "string", null), ResponseField("processDefinitionId", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("elementInstanceKey", "string", null), ResponseField("jobKey", "string", null), ResponseField("userTaskKey", "string", null), ResponseField("decisionRequirementsId", "string", null), ResponseField("decisionRequirementsKey", "string", null), ResponseField("decisionDefinitionId", "string", null), ResponseField("decisionDefinitionKey", "string", null), ResponseField("decisionEvaluationKey", "string", null), ResponseField("deploymentKey", "string", null), ResponseField("formKey", "string", null), ResponseField("resourceKey", "string", null), ResponseField("relatedEntityKey", "string", null), ResponseField("relatedEntityType", "string", null), ResponseField("entityDescription", "string", null), ResponseField("inboundChannelType", "string", null), ResponseField("inboundChannelToolName", "string", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getAuditLog",
@@ -328,6 +352,7 @@ immutable Command[] catalog = [
         [ResponseField("auditLogKey", "string", null), ResponseField("entityKey", "string", null), ResponseField("entityType", "string", null), ResponseField("operationType", "string", null), ResponseField("batchOperationKey", "string", null), ResponseField("batchOperationType", "string", null), ResponseField("timestamp", "string", null), ResponseField("actorId", "string", null), ResponseField("actorType", "string", null), ResponseField("agentElementId", "string", null), ResponseField("tenantId", "string", null), ResponseField("result", "string", null), ResponseField("category", "string", null), ResponseField("processDefinitionId", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("elementInstanceKey", "string", null), ResponseField("jobKey", "string", null), ResponseField("userTaskKey", "string", null), ResponseField("decisionRequirementsId", "string", null), ResponseField("decisionRequirementsKey", "string", null), ResponseField("decisionDefinitionId", "string", null), ResponseField("decisionDefinitionKey", "string", null), ResponseField("decisionEvaluationKey", "string", null), ResponseField("deploymentKey", "string", null), ResponseField("formKey", "string", null), ResponseField("resourceKey", "string", null), ResponseField("relatedEntityKey", "string", null), ResponseField("relatedEntityType", "string", null), ResponseField("entityDescription", "string", null), ResponseField("inboundChannelType", "string", null), ResponseField("inboundChannelToolName", "string", null)],
         null,
         [ParamField("auditLogKey", "path", "string", true, "The audit log key.", null, "", "22517998136843567")],
+        IdempotencyKey.init,
     ),
     Command(
         "getAuthentication",
@@ -353,6 +378,7 @@ immutable Command[] catalog = [
         [ResponseField("isAnonymous", "boolean", null), ResponseField("username", "string", null), ResponseField("displayName", "string", null), ResponseField("email", "string", null), ResponseField("authorizedComponents", "array", null), ResponseField("tenants", "array", [ResponseField("name", "string", null), ResponseField("tenantId", "string", null), ResponseField("description", "string", null)]), ResponseField("groups", "array", null), ResponseField("roles", "array", null), ResponseField("salesPlanType", "string", null), ResponseField("c8Links", "object", null), ResponseField("canLogout", "boolean", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "searchOwnAuthorizations",
@@ -378,6 +404,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("ownerId", "string", null), ResponseField("ownerType", "string", null), ResponseField("resourceType", "string", null), ResponseField("resourceId", "string", null), ResponseField("resourcePropertyName", "string", null), ResponseField("permissionTypes", "array", null), ResponseField("authorizationKey", "string", null)]), ResponseField("authorizationsEnabled", "boolean", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "createAuthorization",
@@ -403,6 +430,7 @@ immutable Command[] catalog = [
         [ResponseField("authorizationKey", "string", null)],
         [BodyVariant("id based request", ["ownerId", "ownerType", "resourceId", "resourceType", "permissionTypes"]), BodyVariant("property based request", ["ownerId", "ownerType", "resourcePropertyName", "resourceType", "permissionTypes"])],
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "searchAuthorizations",
@@ -428,6 +456,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("ownerId", "string", null), ResponseField("ownerType", "string", null), ResponseField("resourceType", "string", null), ResponseField("resourceId", "string", null), ResponseField("resourcePropertyName", "string", null), ResponseField("permissionTypes", "array", null), ResponseField("authorizationKey", "string", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getAuthorization",
@@ -453,6 +482,7 @@ immutable Command[] catalog = [
         [ResponseField("ownerId", "string", null), ResponseField("ownerType", "string", null), ResponseField("resourceType", "string", null), ResponseField("resourceId", "string", null), ResponseField("resourcePropertyName", "string", null), ResponseField("permissionTypes", "array", null), ResponseField("authorizationKey", "string", null)],
         null,
         [ParamField("authorizationKey", "path", "string", true, "The key of the authorization to get.", null, "", "2251799813684332")],
+        IdempotencyKey.init,
     ),
     Command(
         "updateAuthorization",
@@ -478,6 +508,7 @@ immutable Command[] catalog = [
         null,
         [BodyVariant("id based request", ["ownerId", "ownerType", "resourceId", "resourceType", "permissionTypes"]), BodyVariant("property based request", ["ownerId", "ownerType", "resourcePropertyName", "resourceType", "permissionTypes"])],
         [ParamField("authorizationKey", "path", "string", true, "The key of the authorization to delete.", null, "", "2251799813684332")],
+        IdempotencyKey.init,
     ),
     Command(
         "deleteAuthorization",
@@ -503,6 +534,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("authorizationKey", "path", "string", true, "The key of the authorization to delete.", null, "", "2251799813684332")],
+        IdempotencyKey.init,
     ),
     Command(
         "listRuntimeBackups",
@@ -528,6 +560,7 @@ immutable Command[] catalog = [
         [ResponseField("backupId", "integer", null), ResponseField("state", "string", null), ResponseField("failureReason", "string", null), ResponseField("details", "array", [ResponseField("partitionId", "integer", null), ResponseField("state", "string", null), ResponseField("failureReason", "string", null), ResponseField("createdAt", "string", null), ResponseField("lastUpdatedAt", "string", null), ResponseField("snapshotId", "string", null), ResponseField("firstLogPosition", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("brokerId", "integer", null), ResponseField("brokerVersion", "string", null)])],
         null,
         [ParamField("prefix", "query", "string", false, "A prefix that backup ids must match, ending in a single '*'. If omitted, all backups are returned.", null, "", "17567*")],
+        IdempotencyKey.init,
     ),
     Command(
         "takeRuntimeBackup",
@@ -553,6 +586,7 @@ immutable Command[] catalog = [
         [ResponseField("backupId", "integer", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getRuntimeBackupState",
@@ -578,6 +612,7 @@ immutable Command[] catalog = [
         [ResponseField("checkpointStates", "array", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)]), ResponseField("backupStates", "array", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("firstLogPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)]), ResponseField("ranges", "array", [ResponseField("partitionId", "integer", null), ResponseField("start", "object", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("firstLogPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)]), ResponseField("end", "object", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("firstLogPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)])])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "deleteRuntimeBackupState",
@@ -603,6 +638,7 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "syncRuntimeBackupState",
@@ -628,6 +664,7 @@ immutable Command[] catalog = [
         [ResponseField("checkpointStates", "array", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)]), ResponseField("backupStates", "array", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("firstLogPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)]), ResponseField("ranges", "array", [ResponseField("partitionId", "integer", null), ResponseField("start", "object", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("firstLogPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)]), ResponseField("end", "object", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("firstLogPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)])])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getRuntimeBackup",
@@ -653,6 +690,7 @@ immutable Command[] catalog = [
         [ResponseField("backupId", "integer", null), ResponseField("state", "string", null), ResponseField("failureReason", "string", null), ResponseField("details", "array", [ResponseField("partitionId", "integer", null), ResponseField("state", "string", null), ResponseField("failureReason", "string", null), ResponseField("createdAt", "string", null), ResponseField("lastUpdatedAt", "string", null), ResponseField("snapshotId", "string", null), ResponseField("firstLogPosition", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("brokerId", "integer", null), ResponseField("brokerVersion", "string", null)])],
         null,
         [ParamField("backupId", "path", "integer", true, "The id of the backup.", null, "", "1")],
+        IdempotencyKey.init,
     ),
     Command(
         "deleteRuntimeBackup",
@@ -678,6 +716,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("backupId", "path", "integer", true, "The id of the backup.", null, "", "1")],
+        IdempotencyKey.init,
     ),
     Command(
         "listHistoryBackups",
@@ -703,6 +742,7 @@ immutable Command[] catalog = [
         [ResponseField("backupId", "integer", null), ResponseField("state", "string", null), ResponseField("failureReason", "string", null), ResponseField("details", "array", [ResponseField("snapshotName", "string", null), ResponseField("state", "string", null), ResponseField("startTime", "string", null), ResponseField("failures", "array", null)])],
         null,
         [ParamField("prefix", "query", "string", false, "A prefix that backup ids must match, ending in a single '*'. If omitted, all backups are returned.", null, "", "17567*"), ParamField("verbose", "query", "boolean", false, "Whether to ask the secondary storage for snapshot-level detail. Setting this to `false` makes the query cheaper, but the store then reports neither snapshot state nor start time, so both the per-snapshot `details` and the aggregated `state` are incomplete and the listing order is unspecified.", null, "true", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "takeHistoryBackup",
@@ -728,6 +768,7 @@ immutable Command[] catalog = [
         [ResponseField("backupId", "integer", null), ResponseField("scheduledSnapshots", "array", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getHistoryBackup",
@@ -753,6 +794,7 @@ immutable Command[] catalog = [
         [ResponseField("backupId", "integer", null), ResponseField("state", "string", null), ResponseField("failureReason", "string", null), ResponseField("details", "array", [ResponseField("snapshotName", "string", null), ResponseField("state", "string", null), ResponseField("startTime", "string", null), ResponseField("failures", "array", null)])],
         null,
         [ParamField("backupId", "path", "integer", true, "The id of the backup.", null, "", "1")],
+        IdempotencyKey.init,
     ),
     Command(
         "deleteHistoryBackup",
@@ -778,6 +820,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("backupId", "path", "integer", true, "The id of the backup.", null, "", "1")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchBatchOperationItems",
@@ -803,6 +846,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("operationType", "string", null), ResponseField("batchOperationKey", "string", null), ResponseField("itemKey", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("state", "string", null), ResponseField("processedDate", "string", null), ResponseField("errorMessage", "string", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "searchBatchOperations",
@@ -828,6 +872,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("batchOperationKey", "string", null), ResponseField("state", "string", null), ResponseField("batchOperationType", "string", null), ResponseField("startDate", "string", null), ResponseField("endDate", "string", null), ResponseField("actorType", "string", null), ResponseField("actorId", "string", null), ResponseField("operationsTotalCount", "integer", null), ResponseField("operationsFailedCount", "integer", null), ResponseField("operationsCompletedCount", "integer", null), ResponseField("errors", "array", [ResponseField("partitionId", "integer", null), ResponseField("type", "string", null), ResponseField("message", "string", null)])])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getBatchOperation",
@@ -853,6 +898,7 @@ immutable Command[] catalog = [
         [ResponseField("batchOperationKey", "string", null), ResponseField("state", "string", null), ResponseField("batchOperationType", "string", null), ResponseField("startDate", "string", null), ResponseField("endDate", "string", null), ResponseField("actorType", "string", null), ResponseField("actorId", "string", null), ResponseField("operationsTotalCount", "integer", null), ResponseField("operationsFailedCount", "integer", null), ResponseField("operationsCompletedCount", "integer", null), ResponseField("errors", "array", [ResponseField("partitionId", "integer", null), ResponseField("type", "string", null), ResponseField("message", "string", null)])],
         null,
         [ParamField("batchOperationKey", "path", "string", true, "The key (or operate legacy ID) of the batch operation.", null, "", "2251799813684321")],
+        IdempotencyKey.init,
     ),
     Command(
         "cancelBatchOperation",
@@ -878,6 +924,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("batchOperationKey", "path", "string", true, "The key (or operate legacy ID) of the batch operation.", null, "", "2251799813684321")],
+        IdempotencyKey.init,
     ),
     Command(
         "resumeBatchOperation",
@@ -903,6 +950,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("batchOperationKey", "path", "string", true, "The key (or operate legacy ID) of the batch operation.", null, "", "2251799813684321")],
+        IdempotencyKey.init,
     ),
     Command(
         "suspendBatchOperation",
@@ -928,6 +976,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("batchOperationKey", "path", "string", true, "The key (or operate legacy ID) of the batch operation.", null, "", "2251799813684321")],
+        IdempotencyKey.init,
     ),
     Command(
         "getClock",
@@ -953,6 +1002,7 @@ immutable Command[] catalog = [
         [ResponseField("timestamp", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "pinClock",
@@ -978,6 +1028,7 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "addClock",
@@ -1003,6 +1054,7 @@ immutable Command[] catalog = [
         [ResponseField("timestamp", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "resetClock",
@@ -1028,6 +1080,7 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "createGlobalClusterVariable",
@@ -1053,6 +1106,7 @@ immutable Command[] catalog = [
         [ResponseField("name", "string", null), ResponseField("scope", "string", null), ResponseField("tenantId", "string", null), ResponseField("metadata", "object", null), ResponseField("kind", "string", null), ResponseField("value", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getGlobalClusterVariable",
@@ -1078,6 +1132,7 @@ immutable Command[] catalog = [
         [ResponseField("name", "string", null), ResponseField("scope", "string", null), ResponseField("tenantId", "string", null), ResponseField("metadata", "object", null), ResponseField("kind", "string", null), ResponseField("value", "string", null)],
         null,
         [ParamField("name", "path", "string", true, "The name of the cluster variable", null, "", "feature-flag-checkout")],
+        IdempotencyKey.init,
     ),
     Command(
         "updateGlobalClusterVariable",
@@ -1103,6 +1158,7 @@ immutable Command[] catalog = [
         [ResponseField("name", "string", null), ResponseField("scope", "string", null), ResponseField("tenantId", "string", null), ResponseField("metadata", "object", null), ResponseField("kind", "string", null), ResponseField("value", "string", null)],
         null,
         [ParamField("name", "path", "string", true, "The name of the cluster variable", null, "", "feature-flag-checkout")],
+        IdempotencyKey.init,
     ),
     Command(
         "deleteGlobalClusterVariable",
@@ -1128,6 +1184,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("name", "path", "string", true, "The name of the cluster variable", null, "", "feature-flag-checkout")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchClusterVariables",
@@ -1153,6 +1210,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("name", "string", null), ResponseField("scope", "string", null), ResponseField("tenantId", "string", null), ResponseField("metadata", "object", null), ResponseField("kind", "string", null), ResponseField("value", "string", null), ResponseField("isTruncated", "boolean", null)])],
         null,
         [ParamField("truncateValues", "query", "boolean", false, "When true (default), long variable values in the response are truncated. When false, full variable values are returned.", null, "", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "createTenantClusterVariable",
@@ -1178,6 +1236,7 @@ immutable Command[] catalog = [
         [ResponseField("name", "string", null), ResponseField("scope", "string", null), ResponseField("tenantId", "string", null), ResponseField("metadata", "object", null), ResponseField("kind", "string", null), ResponseField("value", "string", null)],
         null,
         [ParamField("tenantId", "path", "string", true, "The tenant ID", null, "", "customer-service")],
+        IdempotencyKey.init,
     ),
     Command(
         "getTenantClusterVariable",
@@ -1203,6 +1262,7 @@ immutable Command[] catalog = [
         [ResponseField("name", "string", null), ResponseField("scope", "string", null), ResponseField("tenantId", "string", null), ResponseField("metadata", "object", null), ResponseField("kind", "string", null), ResponseField("value", "string", null)],
         null,
         [ParamField("tenantId", "path", "string", true, "The tenant ID", null, "", "customer-service"), ParamField("name", "path", "string", true, "The name of the cluster variable", null, "", "feature-flag-checkout")],
+        IdempotencyKey.init,
     ),
     Command(
         "updateTenantClusterVariable",
@@ -1228,6 +1288,7 @@ immutable Command[] catalog = [
         [ResponseField("name", "string", null), ResponseField("scope", "string", null), ResponseField("tenantId", "string", null), ResponseField("metadata", "object", null), ResponseField("kind", "string", null), ResponseField("value", "string", null)],
         null,
         [ParamField("tenantId", "path", "string", true, "The tenant ID", null, "", "customer-service"), ParamField("name", "path", "string", true, "The name of the cluster variable", null, "", "feature-flag-checkout")],
+        IdempotencyKey.init,
     ),
     Command(
         "deleteTenantClusterVariable",
@@ -1253,6 +1314,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("tenantId", "path", "string", true, "The tenant ID", null, "", "customer-service"), ParamField("name", "path", "string", true, "The name of the cluster variable", null, "", "feature-flag-checkout")],
+        IdempotencyKey.init,
     ),
     Command(
         "evaluateConditionals",
@@ -1278,6 +1340,7 @@ immutable Command[] catalog = [
         [ResponseField("conditionalEvaluationKey", "string", null), ResponseField("tenantId", "string", null), ResponseField("processInstances", "array", [ResponseField("processDefinitionKey", "string", null), ResponseField("processInstanceKey", "string", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "searchCorrelatedMessageSubscriptions",
@@ -1303,6 +1366,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("businessId", "string", null), ResponseField("correlationKey", "string", null), ResponseField("correlationTime", "string", null), ResponseField("elementId", "string", null), ResponseField("elementInstanceKey", "string", null), ResponseField("messageKey", "string", null), ResponseField("messageName", "string", null), ResponseField("partitionId", "integer", null), ResponseField("processDefinitionId", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("subscriptionKey", "string", null), ResponseField("tenantId", "string", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "evaluateDecision",
@@ -1328,6 +1392,7 @@ immutable Command[] catalog = [
         [ResponseField("decisionDefinitionId", "string", null), ResponseField("decisionDefinitionKey", "string", null), ResponseField("decisionDefinitionName", "string", null), ResponseField("decisionDefinitionVersion", "integer", null), ResponseField("decisionEvaluationKey", "string", null), ResponseField("decisionInstanceKey", "string", null), ResponseField("decisionRequirementsId", "string", null), ResponseField("decisionRequirementsKey", "string", null), ResponseField("evaluatedDecisions", "array", [ResponseField("decisionDefinitionId", "string", null), ResponseField("decisionDefinitionName", "string", null), ResponseField("decisionDefinitionVersion", "integer", null), ResponseField("decisionDefinitionType", "string", null), ResponseField("output", "string", null), ResponseField("tenantId", "string", null), ResponseField("matchedRules", "array", [ResponseField("ruleId", "string", null), ResponseField("ruleIndex", "integer", null), ResponseField("evaluatedOutputs", "array", [ResponseField("outputId", "string", null), ResponseField("outputName", "string", null), ResponseField("outputValue", "string", null), ResponseField("ruleId", "string", null), ResponseField("ruleIndex", "integer", null)])]), ResponseField("evaluatedInputs", "array", [ResponseField("inputId", "string", null), ResponseField("inputName", "string", null), ResponseField("inputValue", "string", null)]), ResponseField("decisionDefinitionKey", "string", null), ResponseField("decisionEvaluationInstanceKey", "string", null)]), ResponseField("failedDecisionDefinitionId", "string", null), ResponseField("failureMessage", "string", null), ResponseField("output", "string", null), ResponseField("tenantId", "string", null)],
         [BodyVariant("by id", ["decisionDefinitionId"]), BodyVariant("by key", ["decisionDefinitionKey"])],
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "searchDecisionDefinitions",
@@ -1353,6 +1418,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("decisionDefinitionId", "string", null), ResponseField("decisionDefinitionKey", "string", null), ResponseField("decisionRequirementsId", "string", null), ResponseField("decisionRequirementsKey", "string", null), ResponseField("decisionRequirementsName", "string", null), ResponseField("decisionRequirementsVersion", "integer", null), ResponseField("name", "string", null), ResponseField("tenantId", "string", null), ResponseField("version", "integer", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getDecisionDefinition",
@@ -1378,6 +1444,7 @@ immutable Command[] catalog = [
         [ResponseField("decisionDefinitionId", "string", null), ResponseField("decisionDefinitionKey", "string", null), ResponseField("decisionRequirementsId", "string", null), ResponseField("decisionRequirementsKey", "string", null), ResponseField("decisionRequirementsName", "string", null), ResponseField("decisionRequirementsVersion", "integer", null), ResponseField("name", "string", null), ResponseField("tenantId", "string", null), ResponseField("version", "integer", null)],
         null,
         [ParamField("decisionDefinitionKey", "path", "string", true, "The assigned key of the decision definition, which acts as a unique identifier for this decision.", null, "", "2251799813326547")],
+        IdempotencyKey.init,
     ),
     Command(
         "getDecisionDefinitionXML",
@@ -1403,6 +1470,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("decisionDefinitionKey", "path", "string", true, "The assigned key of the decision definition, which acts as a unique identifier for this decision.", null, "", "2251799813326547")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchDecisionInstances",
@@ -1428,6 +1496,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("businessId", "string", null), ResponseField("decisionDefinitionId", "string", null), ResponseField("decisionDefinitionKey", "string", null), ResponseField("decisionDefinitionName", "string", null), ResponseField("decisionDefinitionType", "string", null), ResponseField("decisionDefinitionVersion", "integer", null), ResponseField("decisionEvaluationInstanceKey", "string", null), ResponseField("decisionEvaluationKey", "string", null), ResponseField("elementInstanceKey", "string", null), ResponseField("evaluationDate", "string", null), ResponseField("evaluationFailure", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("result", "string", null), ResponseField("rootDecisionDefinitionKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("state", "string", null), ResponseField("storageOrdinal", "integer", null), ResponseField("tenantId", "string", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getDecisionInstance",
@@ -1453,6 +1522,7 @@ immutable Command[] catalog = [
         [ResponseField("evaluatedInputs", "array", [ResponseField("inputId", "string", null), ResponseField("inputName", "string", null), ResponseField("inputValue", "string", null)]), ResponseField("matchedRules", "array", [ResponseField("ruleId", "string", null), ResponseField("ruleIndex", "integer", null), ResponseField("evaluatedOutputs", "array", [ResponseField("outputId", "string", null), ResponseField("outputName", "string", null), ResponseField("outputValue", "string", null), ResponseField("ruleId", "string", null), ResponseField("ruleIndex", "integer", null)])])],
         null,
         [ParamField("decisionEvaluationInstanceKey", "path", "string", true, "The assigned key of the decision instance, which acts as a unique identifier for this decision instance.", null, "", "2251799813684367-1")],
+        IdempotencyKey.init,
     ),
     Command(
         "deleteDecisionInstance",
@@ -1478,6 +1548,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("decisionEvaluationKey", "path", "string", true, "The key of the decision evaluation to delete.", null, "", "2251792362345323")],
+        IdempotencyKey.init,
     ),
     Command(
         "deleteDecisionInstancesBatchOperation",
@@ -1503,6 +1574,7 @@ immutable Command[] catalog = [
         [ResponseField("batchOperationKey", "string", null), ResponseField("batchOperationType", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "searchDecisionRequirements",
@@ -1528,6 +1600,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("decisionRequirementsId", "string", null), ResponseField("decisionRequirementsKey", "string", null), ResponseField("decisionRequirementsName", "string", null), ResponseField("resourceName", "string", null), ResponseField("tenantId", "string", null), ResponseField("version", "integer", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getDecisionRequirements",
@@ -1553,6 +1626,7 @@ immutable Command[] catalog = [
         [ResponseField("decisionRequirementsId", "string", null), ResponseField("decisionRequirementsKey", "string", null), ResponseField("decisionRequirementsName", "string", null), ResponseField("resourceName", "string", null), ResponseField("tenantId", "string", null), ResponseField("version", "integer", null)],
         null,
         [ParamField("decisionRequirementsKey", "path", "string", true, "The assigned key of the decision requirements, which acts as a unique identifier for this decision requirements.", null, "", "2251799813683346")],
+        IdempotencyKey.init,
     ),
     Command(
         "getDecisionRequirementsXML",
@@ -1578,6 +1652,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("decisionRequirementsKey", "path", "string", true, "The assigned key of the decision requirements, which acts as a unique identifier for this decision.", null, "", "2251799813683346")],
+        IdempotencyKey.init,
     ),
     Command(
         "createDeployment",
@@ -1603,6 +1678,7 @@ immutable Command[] catalog = [
         [ResponseField("deploymentKey", "string", null), ResponseField("tenantId", "string", null), ResponseField("deployments", "array", [ResponseField("processDefinition", "object", [ResponseField("processDefinitionId", "string", null), ResponseField("processDefinitionVersion", "integer", null), ResponseField("resourceName", "string", null), ResponseField("tenantId", "string", null), ResponseField("processDefinitionKey", "string", null)]), ResponseField("decisionDefinition", "object", [ResponseField("decisionDefinitionId", "string", null), ResponseField("version", "integer", null), ResponseField("name", "string", null), ResponseField("tenantId", "string", null), ResponseField("decisionRequirementsId", "string", null), ResponseField("decisionDefinitionKey", "string", null), ResponseField("decisionRequirementsKey", "string", null)]), ResponseField("decisionRequirements", "object", [ResponseField("decisionRequirementsId", "string", null), ResponseField("decisionRequirementsName", "string", null), ResponseField("version", "integer", null), ResponseField("resourceName", "string", null), ResponseField("tenantId", "string", null), ResponseField("decisionRequirementsKey", "string", null)]), ResponseField("form", "object", [ResponseField("formId", "string", null), ResponseField("version", "integer", null), ResponseField("resourceName", "string", null), ResponseField("tenantId", "string", null), ResponseField("formKey", "string", null)]), ResponseField("resource", "object", [ResponseField("resourceId", "string", null), ResponseField("resourceName", "string", null), ResponseField("version", "integer", null), ResponseField("tenantId", "string", null), ResponseField("resourceKey", "string", null)])])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "createDocument",
@@ -1628,6 +1704,7 @@ immutable Command[] catalog = [
         [ResponseField("camunda.document.type", "string", null), ResponseField("storeId", "string", null), ResponseField("documentId", "string", null), ResponseField("contentHash", "string", null), ResponseField("metadata", "object", [ResponseField("contentType", "string", null), ResponseField("fileName", "string", null), ResponseField("expiresAt", "string", null), ResponseField("size", "integer", null), ResponseField("processDefinitionId", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("customProperties", "object", null)])],
         null,
         [ParamField("storeId", "query", "string", false, "The ID of the document store to upload the documents to. Currently, only a single document store is supported per cluster. However, this attribute is included to allow for potential future support of multiple document stores.", null, "", ""), ParamField("documentId", "query", "string", false, "The ID of the document to upload. If not provided, a new ID will be generated. Specifying an existing ID will result in an error if the document already exists.", null, "", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "createDocuments",
@@ -1653,6 +1730,7 @@ immutable Command[] catalog = [
         [ResponseField("failedDocuments", "array", [ResponseField("fileName", "string", null), ResponseField("status", "integer", null), ResponseField("title", "string", null), ResponseField("detail", "string", null)]), ResponseField("createdDocuments", "array", [ResponseField("camunda.document.type", "string", null), ResponseField("storeId", "string", null), ResponseField("documentId", "string", null), ResponseField("contentHash", "string", null), ResponseField("metadata", "object", [ResponseField("contentType", "string", null), ResponseField("fileName", "string", null), ResponseField("expiresAt", "string", null), ResponseField("size", "integer", null), ResponseField("processDefinitionId", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("customProperties", "object", null)])])],
         null,
         [ParamField("storeId", "query", "string", false, "The ID of the document store to upload the documents to. Currently, only a single document store is supported per cluster. However, this attribute is included to allow for potential future support of multiple document stores.", null, "", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "getDocument",
@@ -1678,6 +1756,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("documentId", "path", "string", true, "The ID of the document to download.", null, "", ""), ParamField("storeId", "query", "string", false, "The ID of the document store to download the document from.", null, "", ""), ParamField("contentHash", "query", "string", false, "The hash of the document content that was computed by the document store during upload. The hash is part of the document reference that is returned when uploading a document. If the client fails to provide the correct hash, the request will be rejected.", null, "", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "deleteDocument",
@@ -1703,6 +1782,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("documentId", "path", "string", true, "The ID of the document to delete.", null, "", ""), ParamField("storeId", "query", "string", false, "The ID of the document store to delete the document from.", null, "", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "createDocumentLink",
@@ -1728,6 +1808,7 @@ immutable Command[] catalog = [
         [ResponseField("url", "string", null), ResponseField("expiresAt", "string", null)],
         null,
         [ParamField("documentId", "path", "string", true, "The ID of the document to link.", null, "", ""), ParamField("storeId", "query", "string", false, "The ID of the document store where the document is located.", null, "", ""), ParamField("contentHash", "query", "string", false, "The hash of the document content that was computed by the document store during upload. The hash is part of the document reference that is returned when uploading a document. If the client fails to provide the correct hash, the request will be rejected.", null, "", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "activateAdHocSubProcessActivities",
@@ -1753,6 +1834,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("adHocSubProcessInstanceKey", "path", "string", true, "The key of the ad-hoc sub-process instance that contains the activities.", null, "", "2251799813686789")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchElementInstanceWaitStates",
@@ -1778,6 +1860,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("rootProcessInstanceKey", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("elementInstanceKey", "string", null), ResponseField("elementId", "string", null), ResponseField("elementType", "string", null), ResponseField("tenantId", "string", null), ResponseField("bpmnProcessId", "string", null), ResponseField("details", "object", [ResponseField("waitStateType", "string", null), ResponseField("jobKey", "string", null), ResponseField("jobType", "string", null), ResponseField("jobKind", "string", null), ResponseField("listenerEventType", "string", null), ResponseField("retries", "integer", null), ResponseField("messageName", "string", null), ResponseField("correlationKey", "string", null), ResponseField("taskKey", "string", null), ResponseField("dueDate", "string", null), ResponseField("repetitions", "integer", null), ResponseField("signalName", "string", null), ResponseField("expression", "string", null), ResponseField("events", "array", null)])])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "searchElementInstances",
@@ -1803,6 +1886,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("processDefinitionId", "string", null), ResponseField("startDate", "string", null), ResponseField("endDate", "string", null), ResponseField("elementId", "string", null), ResponseField("elementName", "string", null), ResponseField("type", "string", null), ResponseField("state", "string", null), ResponseField("hasIncident", "boolean", null), ResponseField("tenantId", "string", null), ResponseField("elementInstanceKey", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("incidentKey", "string", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getElementInstance",
@@ -1828,6 +1912,7 @@ immutable Command[] catalog = [
         [ResponseField("processDefinitionId", "string", null), ResponseField("startDate", "string", null), ResponseField("endDate", "string", null), ResponseField("elementId", "string", null), ResponseField("elementName", "string", null), ResponseField("type", "string", null), ResponseField("state", "string", null), ResponseField("hasIncident", "boolean", null), ResponseField("tenantId", "string", null), ResponseField("elementInstanceKey", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("incidentKey", "string", null)],
         null,
         [ParamField("elementInstanceKey", "path", "string", true, "The assigned key of the element instance, which acts as a unique identifier for this element instance.", null, "", "2251799813686789")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchElementInstanceIncidents",
@@ -1853,6 +1938,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("processDefinitionId", "string", null), ResponseField("errorType", "string", null), ResponseField("errorMessage", "string", null), ResponseField("elementId", "string", null), ResponseField("creationTime", "string", null), ResponseField("state", "string", null), ResponseField("tenantId", "string", null), ResponseField("incidentKey", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("elementInstanceKey", "string", null), ResponseField("jobKey", "string", null), ResponseField("storageOrdinal", "integer", null)])],
         null,
         [ParamField("elementInstanceKey", "path", "string", true, "The unique key of the element instance to search incidents for.", null, "", "2251799813686789")],
+        IdempotencyKey.init,
     ),
     Command(
         "createElementInstanceVariables",
@@ -1878,6 +1964,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("elementInstanceKey", "path", "string", true, "The key of the element instance to update the variables for. This can be the process instance key (as obtained during instance creation), or a given element, such as a service task (see the `elementInstanceKey` on the job message).", null, "", "2251799813686789")],
+        IdempotencyKey.init,
     ),
     Command(
         "getExportingStatus",
@@ -1903,6 +1990,7 @@ immutable Command[] catalog = [
         [ResponseField("status", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "pauseExporting",
@@ -1928,6 +2016,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("soft", "query", "boolean", false, "If true, soft-pauses exporting instead of a hard pause.", null, "false", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "resumeExporting",
@@ -1953,6 +2042,7 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "evaluateExpression",
@@ -1978,6 +2068,7 @@ immutable Command[] catalog = [
         [ResponseField("warnings", "array", [ResponseField("message", "string", null)]), ResponseField("referencedSecrets", "array", [ResponseField("storeId", "string", null), ResponseField("secretName", "string", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getFormByKey",
@@ -2003,6 +2094,7 @@ immutable Command[] catalog = [
         [ResponseField("tenantId", "string", null), ResponseField("formId", "string", null), ResponseField("schema", "string", null), ResponseField("version", "integer", null), ResponseField("formKey", "string", null)],
         null,
         [ParamField("formKey", "path", "string", true, "The form key.", null, "", "2251799813684365")],
+        IdempotencyKey.init,
     ),
     Command(
         "createGlobalTaskListener",
@@ -2028,6 +2120,7 @@ immutable Command[] catalog = [
         [ResponseField("type", "string", null), ResponseField("retries", "integer", null), ResponseField("afterNonGlobal", "boolean", null), ResponseField("priority", "integer", null), ResponseField("eventTypes", "array", null), ResponseField("id", "string", null), ResponseField("source", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getGlobalTaskListener",
@@ -2053,6 +2146,7 @@ immutable Command[] catalog = [
         [ResponseField("type", "string", null), ResponseField("retries", "integer", null), ResponseField("afterNonGlobal", "boolean", null), ResponseField("priority", "integer", null), ResponseField("eventTypes", "array", null), ResponseField("id", "string", null), ResponseField("source", "string", null)],
         null,
         [ParamField("id", "path", "string", true, "The id of the global user task listener.", null, "", "GlobalListener_1")],
+        IdempotencyKey.init,
     ),
     Command(
         "updateGlobalTaskListener",
@@ -2078,6 +2172,7 @@ immutable Command[] catalog = [
         [ResponseField("type", "string", null), ResponseField("retries", "integer", null), ResponseField("afterNonGlobal", "boolean", null), ResponseField("priority", "integer", null), ResponseField("eventTypes", "array", null), ResponseField("id", "string", null), ResponseField("source", "string", null)],
         null,
         [ParamField("id", "path", "string", true, "The id of the global user task listener to update.", null, "", "GlobalListener_1")],
+        IdempotencyKey.init,
     ),
     Command(
         "deleteGlobalTaskListener",
@@ -2103,6 +2198,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("id", "path", "string", true, "The id of the global user task listener to delete.", null, "", "GlobalListener_1")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchGlobalTaskListeners",
@@ -2128,6 +2224,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("type", "string", null), ResponseField("retries", "integer", null), ResponseField("afterNonGlobal", "boolean", null), ResponseField("priority", "integer", null), ResponseField("eventTypes", "array", null), ResponseField("id", "string", null), ResponseField("source", "string", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "createGroup",
@@ -2153,6 +2250,7 @@ immutable Command[] catalog = [
         [ResponseField("groupId", "string", null), ResponseField("name", "string", null), ResponseField("description", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "searchGroups",
@@ -2178,6 +2276,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("name", "string", null), ResponseField("groupId", "string", null), ResponseField("description", "string", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getGroup",
@@ -2203,6 +2302,7 @@ immutable Command[] catalog = [
         [ResponseField("name", "string", null), ResponseField("groupId", "string", null), ResponseField("description", "string", null)],
         null,
         [ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering")],
+        IdempotencyKey.init,
     ),
     Command(
         "updateGroup",
@@ -2228,6 +2328,7 @@ immutable Command[] catalog = [
         [ResponseField("groupId", "string", null), ResponseField("name", "string", null), ResponseField("description", "string", null)],
         null,
         [ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering")],
+        IdempotencyKey.init,
     ),
     Command(
         "deleteGroup",
@@ -2253,6 +2354,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchClientsForGroup",
@@ -2278,6 +2380,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("clientId", "string", null)])],
         null,
         [ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering")],
+        IdempotencyKey.init,
     ),
     Command(
         "assignClientToGroup",
@@ -2303,6 +2406,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering"), ParamField("clientId", "path", "string", true, "The client ID.", null, "", "my-application")],
+        IdempotencyKey.init,
     ),
     Command(
         "unassignClientFromGroup",
@@ -2328,6 +2432,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering"), ParamField("clientId", "path", "string", true, "The client ID.", null, "", "my-application")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchMappingRulesForGroup",
@@ -2353,6 +2458,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("claimName", "string", null), ResponseField("claimValue", "string", null), ResponseField("name", "string", null), ResponseField("mappingRuleId", "string", null)])],
         null,
         [ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering")],
+        IdempotencyKey.init,
     ),
     Command(
         "assignMappingRuleToGroup",
@@ -2378,6 +2484,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering"), ParamField("mappingRuleId", "path", "string", true, "The mapping rule ID.", null, "", "my-mapping-rule")],
+        IdempotencyKey.init,
     ),
     Command(
         "unassignMappingRuleFromGroup",
@@ -2403,6 +2510,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering"), ParamField("mappingRuleId", "path", "string", true, "The mapping rule ID.", null, "", "my-mapping-rule")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchRolesForGroup",
@@ -2428,6 +2536,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("name", "string", null), ResponseField("roleId", "string", null), ResponseField("description", "string", null)])],
         null,
         [ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchUsersForGroup",
@@ -2453,6 +2562,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("username", "string", null)])],
         null,
         [ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering")],
+        IdempotencyKey.init,
     ),
     Command(
         "assignUserToGroup",
@@ -2478,6 +2588,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering"), ParamField("username", "path", "string", true, "The user username.", null, "", "swillis")],
+        IdempotencyKey.init,
     ),
     Command(
         "unassignUserFromGroup",
@@ -2503,6 +2614,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering"), ParamField("username", "path", "string", true, "The user username.", null, "", "swillis")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchIncidents",
@@ -2528,6 +2640,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("processDefinitionId", "string", null), ResponseField("errorType", "string", null), ResponseField("errorMessage", "string", null), ResponseField("elementId", "string", null), ResponseField("creationTime", "string", null), ResponseField("state", "string", null), ResponseField("tenantId", "string", null), ResponseField("incidentKey", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("elementInstanceKey", "string", null), ResponseField("jobKey", "string", null), ResponseField("storageOrdinal", "integer", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getIncident",
@@ -2553,6 +2666,7 @@ immutable Command[] catalog = [
         [ResponseField("processDefinitionId", "string", null), ResponseField("errorType", "string", null), ResponseField("errorMessage", "string", null), ResponseField("elementId", "string", null), ResponseField("creationTime", "string", null), ResponseField("state", "string", null), ResponseField("tenantId", "string", null), ResponseField("incidentKey", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("elementInstanceKey", "string", null), ResponseField("jobKey", "string", null), ResponseField("storageOrdinal", "integer", null)],
         null,
         [ParamField("incidentKey", "path", "string", true, "The assigned key of the incident, which acts as a unique identifier for this incident.", null, "", "2251799813689432")],
+        IdempotencyKey.init,
     ),
     Command(
         "resolveIncident",
@@ -2578,6 +2692,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("incidentKey", "path", "string", true, "Key of the incident to resolve.", null, "", "2251799813689432")],
+        IdempotencyKey.init,
     ),
     Command(
         "getProcessInstanceStatisticsByDefinition",
@@ -2603,6 +2718,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("processDefinitionId", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("processDefinitionName", "string", null), ResponseField("processDefinitionVersion", "integer", null), ResponseField("tenantId", "string", null), ResponseField("activeInstancesWithErrorCount", "integer", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getProcessInstanceStatisticsByError",
@@ -2628,6 +2744,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("errorHashCode", "integer", null), ResponseField("errorMessage", "string", null), ResponseField("activeInstancesWithErrorCount", "integer", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "activateJobs",
@@ -2653,6 +2770,7 @@ immutable Command[] catalog = [
         [ResponseField("jobs", "array", [ResponseField("type", "string", null), ResponseField("processDefinitionId", "string", null), ResponseField("processDefinitionVersion", "integer", null), ResponseField("elementId", "string", null), ResponseField("customHeaders", "object", null), ResponseField("worker", "string", null), ResponseField("retries", "integer", null), ResponseField("deadline", "integer", null), ResponseField("variables", "object", null), ResponseField("tenantId", "string", null), ResponseField("physicalTenantId", "string", null), ResponseField("jobKey", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("elementInstanceKey", "string", null), ResponseField("kind", "string", null), ResponseField("listenerEventType", "string", null), ResponseField("userTask", "object", [ResponseField("action", "string", null), ResponseField("assignee", "string", null), ResponseField("candidateGroups", "array", null), ResponseField("candidateUsers", "array", null), ResponseField("changedAttributes", "array", null), ResponseField("dueDate", "string", null), ResponseField("followUpDate", "string", null), ResponseField("formKey", "string", null), ResponseField("priority", "integer", null), ResponseField("userTaskKey", "string", null)]), ResponseField("tags", "array", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("businessId", "string", null), ResponseField("priority", "integer", null), ResponseField("jobLeaseToken", "string", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "searchJobs",
@@ -2678,6 +2796,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("customHeaders", "object", null), ResponseField("deadline", "string", null), ResponseField("deniedReason", "string", null), ResponseField("elementId", "string", null), ResponseField("elementInstanceKey", "string", null), ResponseField("endTime", "string", null), ResponseField("errorCode", "string", null), ResponseField("errorMessage", "string", null), ResponseField("hasFailedWithRetriesLeft", "boolean", null), ResponseField("isDenied", "boolean", null), ResponseField("jobKey", "string", null), ResponseField("kind", "string", null), ResponseField("listenerEventType", "string", null), ResponseField("processDefinitionId", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("businessId", "string", null), ResponseField("storageOrdinal", "integer", null), ResponseField("retries", "integer", null), ResponseField("state", "string", null), ResponseField("tenantId", "string", null), ResponseField("type", "string", null), ResponseField("worker", "string", null), ResponseField("creationTime", "string", null), ResponseField("lastUpdateTime", "string", null), ResponseField("priority", "integer", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "updateJob",
@@ -2703,6 +2822,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("jobKey", "path", "string", true, "The key of the job to update.", null, "", "2251799813653498")],
+        IdempotencyKey.init,
     ),
     Command(
         "completeJob",
@@ -2728,6 +2848,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("jobKey", "path", "string", true, "The key of the job to complete.", null, "", "2251799813653498")],
+        IdempotencyKey.init,
     ),
     Command(
         "throwJobError",
@@ -2753,6 +2874,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("jobKey", "path", "string", true, "The key of the job.", null, "", "2251799813653498")],
+        IdempotencyKey.init,
     ),
     Command(
         "failJob",
@@ -2778,6 +2900,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("jobKey", "path", "string", true, "The key of the job to fail.", null, "", "2251799813653498")],
+        IdempotencyKey.init,
     ),
     Command(
         "updateJobsBatchOperation",
@@ -2803,6 +2926,7 @@ immutable Command[] catalog = [
         [ResponseField("batchOperationKey", "string", null), ResponseField("batchOperationType", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getGlobalJobStatistics",
@@ -2828,6 +2952,7 @@ immutable Command[] catalog = [
         [ResponseField("created", "object", [ResponseField("count", "integer", null), ResponseField("lastUpdatedAt", "string", null)]), ResponseField("completed", "object", [ResponseField("count", "integer", null), ResponseField("lastUpdatedAt", "string", null)]), ResponseField("failed", "object", [ResponseField("count", "integer", null), ResponseField("lastUpdatedAt", "string", null)]), ResponseField("isIncomplete", "boolean", null)],
         null,
         [ParamField("from", "query", "string", true, "Start of the time window to filter metrics. ISO 8601 date-time format.", null, "", "2024-07-28T15:51:28.071Z"), ParamField("to", "query", "string", true, "End of the time window to filter metrics. ISO 8601 date-time format.", null, "", "2024-07-29T15:51:28.071Z"), ParamField("jobType", "query", "string", false, "Optional job type to limit the aggregation to a single job type.", null, "", "fetch-customer-data")],
+        IdempotencyKey.init,
     ),
     Command(
         "getJobTypeStatistics",
@@ -2853,6 +2978,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("jobType", "string", null), ResponseField("created", "object", [ResponseField("count", "integer", null), ResponseField("lastUpdatedAt", "string", null)]), ResponseField("completed", "object", [ResponseField("count", "integer", null), ResponseField("lastUpdatedAt", "string", null)]), ResponseField("failed", "object", [ResponseField("count", "integer", null), ResponseField("lastUpdatedAt", "string", null)]), ResponseField("workers", "integer", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getJobWorkerStatistics",
@@ -2878,6 +3004,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("worker", "string", null), ResponseField("created", "object", [ResponseField("count", "integer", null), ResponseField("lastUpdatedAt", "string", null)]), ResponseField("completed", "object", [ResponseField("count", "integer", null), ResponseField("lastUpdatedAt", "string", null)]), ResponseField("failed", "object", [ResponseField("count", "integer", null), ResponseField("lastUpdatedAt", "string", null)])])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getJobTimeSeriesStatistics",
@@ -2903,6 +3030,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("time", "string", null), ResponseField("created", "object", [ResponseField("count", "integer", null), ResponseField("lastUpdatedAt", "string", null)]), ResponseField("completed", "object", [ResponseField("count", "integer", null), ResponseField("lastUpdatedAt", "string", null)]), ResponseField("failed", "object", [ResponseField("count", "integer", null), ResponseField("lastUpdatedAt", "string", null)])])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getJobErrorStatistics",
@@ -2928,6 +3056,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("errorCode", "string", null), ResponseField("errorMessage", "string", null), ResponseField("workers", "integer", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getLicense",
@@ -2953,6 +3082,7 @@ immutable Command[] catalog = [
         [ResponseField("validLicense", "boolean", null), ResponseField("licenseType", "string", null), ResponseField("isCommercial", "boolean", null), ResponseField("expiresAt", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "createMappingRule",
@@ -2978,6 +3108,7 @@ immutable Command[] catalog = [
         [ResponseField("claimName", "string", null), ResponseField("claimValue", "string", null), ResponseField("name", "string", null), ResponseField("mappingRuleId", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "searchMappingRule",
@@ -3003,6 +3134,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("claimName", "string", null), ResponseField("claimValue", "string", null), ResponseField("name", "string", null), ResponseField("mappingRuleId", "string", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getMappingRule",
@@ -3028,6 +3160,7 @@ immutable Command[] catalog = [
         [ResponseField("claimName", "string", null), ResponseField("claimValue", "string", null), ResponseField("name", "string", null), ResponseField("mappingRuleId", "string", null)],
         null,
         [ParamField("mappingRuleId", "path", "string", true, "The ID of the mapping rule to get.", null, "", "my-mapping-rule")],
+        IdempotencyKey.init,
     ),
     Command(
         "updateMappingRule",
@@ -3053,6 +3186,7 @@ immutable Command[] catalog = [
         [ResponseField("claimName", "string", null), ResponseField("claimValue", "string", null), ResponseField("name", "string", null), ResponseField("mappingRuleId", "string", null)],
         null,
         [ParamField("mappingRuleId", "path", "string", true, "The ID of the mapping rule to update.", null, "", "my-mapping-rule")],
+        IdempotencyKey.init,
     ),
     Command(
         "deleteMappingRule",
@@ -3078,6 +3212,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("mappingRuleId", "path", "string", true, "The ID of the mapping rule to delete.", null, "", "my-mapping-rule")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchMessageSubscriptions",
@@ -3103,6 +3238,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("businessId", "string", null), ResponseField("messageSubscriptionKey", "string", null), ResponseField("processDefinitionId", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("elementId", "string", null), ResponseField("elementInstanceKey", "string", null), ResponseField("messageSubscriptionState", "string", null), ResponseField("lastUpdatedDate", "string", null), ResponseField("messageName", "string", null), ResponseField("correlationKey", "string", null), ResponseField("messageSubscriptionType", "string", null), ResponseField("toolProperties", "object", null), ResponseField("processDefinitionName", "string", null), ResponseField("processDefinitionVersion", "integer", null), ResponseField("toolName", "string", null), ResponseField("inboundConnectorType", "string", null), ResponseField("tenantId", "string", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "correlateMessage",
@@ -3128,6 +3264,7 @@ immutable Command[] catalog = [
         [ResponseField("tenantId", "string", null), ResponseField("messageKey", "string", null), ResponseField("processInstanceKey", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "publishMessage",
@@ -3153,6 +3290,7 @@ immutable Command[] catalog = [
         [ResponseField("tenantId", "string", null), ResponseField("messageKey", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "createProbe",
@@ -3178,6 +3316,7 @@ immutable Command[] catalog = [
         [ResponseField("outcome", "string", null), ResponseField("worker", "string", null), ResponseField("data", "object", null), ResponseField("message", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "activateProbes",
@@ -3203,6 +3342,7 @@ immutable Command[] catalog = [
         [ResponseField("probes", "array", [ResponseField("probeKey", "string", null), ResponseField("probeId", "string", null), ResponseField("worker", "string", null), ResponseField("deadline", "integer", null), ResponseField("tenantId", "string", null), ResponseField("physicalTenantId", "string", null), ResponseField("input", "object", null), ResponseField("secretPointers", "array", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "answerProbe",
@@ -3228,6 +3368,7 @@ immutable Command[] catalog = [
         null,
         [BodyVariant("ok answer request", ["outcome", "data"]), BodyVariant("unsupported answer request", ["outcome"]), BodyVariant("error answer request", ["outcome", "message"])],
         [ParamField("probeKey", "path", "string", true, "The key of the probe to answer.", null, "", "2251799813685464")],
+        IdempotencyKey.init,
     ),
     Command(
         "resumeProcessDefinitions",
@@ -3253,6 +3394,7 @@ immutable Command[] catalog = [
         [ResponseField("processDefinitions", "array", [ResponseField("processDefinitionKey", "string", null), ResponseField("processDefinitionVersion", "integer", null), ResponseField("outcome", "string", null)]), ResponseField("batchOperationKey", "string", null)],
         [BodyVariant("by key", ["processDefinitionKey"]), BodyVariant("by id", ["processDefinitionId"])],
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "searchProcessDefinitions",
@@ -3278,6 +3420,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("name", "string", null), ResponseField("resourceName", "string", null), ResponseField("version", "integer", null), ResponseField("versionTag", "string", null), ResponseField("processDefinitionId", "string", null), ResponseField("tenantId", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("hasStartForm", "boolean", null), ResponseField("state", "string", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getProcessDefinitionMessageSubscriptionStatistics",
@@ -3303,6 +3446,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("processDefinitionId", "string", null), ResponseField("tenantId", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("processInstancesWithActiveSubscriptions", "integer", null), ResponseField("activeSubscriptions", "integer", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getProcessDefinitionInstanceStatistics",
@@ -3328,6 +3472,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("processDefinitionId", "string", null), ResponseField("tenantId", "string", null), ResponseField("latestProcessDefinitionName", "string", null), ResponseField("hasMultipleVersions", "boolean", null), ResponseField("activeInstancesWithoutIncidentCount", "integer", null), ResponseField("activeInstancesWithIncidentCount", "integer", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "suspendProcessDefinitions",
@@ -3353,6 +3498,7 @@ immutable Command[] catalog = [
         [ResponseField("processDefinitions", "array", [ResponseField("processDefinitionKey", "string", null), ResponseField("processDefinitionVersion", "integer", null), ResponseField("outcome", "string", null)]), ResponseField("batchOperationKey", "string", null)],
         [BodyVariant("by key", ["processDefinitionKey"]), BodyVariant("by id", ["processDefinitionId"])],
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getProcessDefinition",
@@ -3378,6 +3524,7 @@ immutable Command[] catalog = [
         [ResponseField("name", "string", null), ResponseField("resourceName", "string", null), ResponseField("version", "integer", null), ResponseField("versionTag", "string", null), ResponseField("processDefinitionId", "string", null), ResponseField("tenantId", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("hasStartForm", "boolean", null), ResponseField("state", "string", null)],
         null,
         [ParamField("processDefinitionKey", "path", "string", true, "The assigned key of the process definition, which acts as a unique identifier for this process definition.", null, "", "2251799813686749")],
+        IdempotencyKey.init,
     ),
     Command(
         "getStartProcessForm",
@@ -3403,6 +3550,7 @@ immutable Command[] catalog = [
         [ResponseField("tenantId", "string", null), ResponseField("formId", "string", null), ResponseField("schema", "string", null), ResponseField("version", "integer", null), ResponseField("formKey", "string", null)],
         null,
         [ParamField("processDefinitionKey", "path", "string", true, "The process key.", null, "", "2251799813686749")],
+        IdempotencyKey.init,
     ),
     Command(
         "getProcessDefinitionStatistics",
@@ -3428,6 +3576,7 @@ immutable Command[] catalog = [
         [ResponseField("items", "array", [ResponseField("elementId", "string", null), ResponseField("active", "integer", null), ResponseField("canceled", "integer", null), ResponseField("incidents", "integer", null), ResponseField("completed", "integer", null)])],
         null,
         [ParamField("processDefinitionKey", "path", "string", true, "The assigned key of the process definition, which acts as a unique identifier for this process definition.", null, "", "2251799813686749")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchProcessDefinitionVariableNames",
@@ -3453,6 +3602,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("name", "string", null)])],
         null,
         [ParamField("processDefinitionKey", "path", "string", true, "The assigned key of the process definition, which acts as a unique identifier for this process definition.", null, "", "2251799813686749")],
+        IdempotencyKey.init,
     ),
     Command(
         "getProcessDefinitionXML",
@@ -3478,6 +3628,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("processDefinitionKey", "path", "string", true, "The assigned key of the process definition, which acts as a unique identifier for this process definition.", null, "", "2251799813686749")],
+        IdempotencyKey.init,
     ),
     Command(
         "getProcessDefinitionInstanceVersionStatistics",
@@ -3503,6 +3654,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("processDefinitionId", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("processDefinitionName", "string", null), ResponseField("tenantId", "string", null), ResponseField("processDefinitionVersion", "integer", null), ResponseField("activeInstancesWithIncidentCount", "integer", null), ResponseField("activeInstancesWithoutIncidentCount", "integer", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "createProcessInstance",
@@ -3528,6 +3680,7 @@ immutable Command[] catalog = [
         [ResponseField("processDefinitionId", "string", null), ResponseField("processDefinitionVersion", "integer", null), ResponseField("tenantId", "string", null), ResponseField("variables", "object", null), ResponseField("processDefinitionKey", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("tags", "array", null), ResponseField("businessId", "string", null)],
         [BodyVariant("by key", ["processDefinitionKey"]), BodyVariant("by id", ["processDefinitionId"]), BodyVariant("by version tag", ["processDefinitionId", "processDefinitionVersionTag"])],
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "cancelProcessInstancesBatchOperation",
@@ -3553,6 +3706,7 @@ immutable Command[] catalog = [
         [ResponseField("batchOperationKey", "string", null), ResponseField("batchOperationType", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "deleteProcessInstancesBatchOperation",
@@ -3578,6 +3732,7 @@ immutable Command[] catalog = [
         [ResponseField("batchOperationKey", "string", null), ResponseField("batchOperationType", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "resolveIncidentsBatchOperation",
@@ -3603,6 +3758,7 @@ immutable Command[] catalog = [
         [ResponseField("batchOperationKey", "string", null), ResponseField("batchOperationType", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "migrateProcessInstancesBatchOperation",
@@ -3628,6 +3784,7 @@ immutable Command[] catalog = [
         [ResponseField("batchOperationKey", "string", null), ResponseField("batchOperationType", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "modifyProcessInstancesBatchOperation",
@@ -3653,6 +3810,7 @@ immutable Command[] catalog = [
         [ResponseField("batchOperationKey", "string", null), ResponseField("batchOperationType", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "resumeProcessInstancesBatchOperation",
@@ -3678,6 +3836,7 @@ immutable Command[] catalog = [
         [ResponseField("batchOperationKey", "string", null), ResponseField("batchOperationType", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "searchProcessInstances",
@@ -3703,6 +3862,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("processDefinitionId", "string", null), ResponseField("processDefinitionName", "string", null), ResponseField("processDefinitionVersion", "integer", null), ResponseField("processDefinitionVersionTag", "string", null), ResponseField("startDate", "string", null), ResponseField("endDate", "string", null), ResponseField("state", "string", null), ResponseField("suspendedDate", "string", null), ResponseField("hasIncident", "boolean", null), ResponseField("tenantId", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("parentProcessInstanceKey", "string", null), ResponseField("parentElementInstanceKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("tags", "array", null), ResponseField("businessId", "string", null), ResponseField("storageOrdinal", "integer", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "suspendProcessInstancesBatchOperation",
@@ -3728,6 +3888,7 @@ immutable Command[] catalog = [
         [ResponseField("batchOperationKey", "string", null), ResponseField("batchOperationType", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getProcessInstance",
@@ -3753,6 +3914,7 @@ immutable Command[] catalog = [
         [ResponseField("processDefinitionId", "string", null), ResponseField("processDefinitionName", "string", null), ResponseField("processDefinitionVersion", "integer", null), ResponseField("processDefinitionVersionTag", "string", null), ResponseField("startDate", "string", null), ResponseField("endDate", "string", null), ResponseField("state", "string", null), ResponseField("suspendedDate", "string", null), ResponseField("hasIncident", "boolean", null), ResponseField("tenantId", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("parentProcessInstanceKey", "string", null), ResponseField("parentElementInstanceKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("tags", "array", null), ResponseField("businessId", "string", null), ResponseField("storageOrdinal", "integer", null)],
         null,
         [ParamField("processInstanceKey", "path", "string", true, "The process instance key.", null, "", "2251799813690746")],
+        IdempotencyKey.init,
     ),
     Command(
         "assignProcessInstanceBusinessId",
@@ -3778,6 +3940,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("processInstanceKey", "path", "string", true, "The key of the process instance to assign the business id to.", null, "", "2251799813690746")],
+        IdempotencyKey.init,
     ),
     Command(
         "getProcessInstanceCallHierarchy",
@@ -3803,6 +3966,7 @@ immutable Command[] catalog = [
         [ResponseField("processInstanceKey", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("processDefinitionName", "string", null)],
         null,
         [ParamField("processInstanceKey", "path", "string", true, "The key of the process instance to fetch the hierarchy for.", null, "", "2251799813690746")],
+        IdempotencyKey.init,
     ),
     Command(
         "cancelProcessInstance",
@@ -3828,6 +3992,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("processInstanceKey", "path", "string", true, "The key of the process instance to cancel.", null, "", "2251799813690746")],
+        IdempotencyKey.init,
     ),
     Command(
         "deleteProcessInstance",
@@ -3853,6 +4018,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("processInstanceKey", "path", "string", true, "The key of the process instance to delete.", null, "", "2251799813690746")],
+        IdempotencyKey.init,
     ),
     Command(
         "resolveProcessInstanceIncidents",
@@ -3878,6 +4044,7 @@ immutable Command[] catalog = [
         [ResponseField("batchOperationKey", "string", null), ResponseField("batchOperationType", "string", null)],
         null,
         [ParamField("processInstanceKey", "path", "string", true, "The key of the process instance to resolve incidents for.", null, "", "2251799813690746")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchProcessInstanceIncidents",
@@ -3903,6 +4070,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("processDefinitionId", "string", null), ResponseField("errorType", "string", null), ResponseField("errorMessage", "string", null), ResponseField("elementId", "string", null), ResponseField("creationTime", "string", null), ResponseField("state", "string", null), ResponseField("tenantId", "string", null), ResponseField("incidentKey", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("elementInstanceKey", "string", null), ResponseField("jobKey", "string", null), ResponseField("storageOrdinal", "integer", null)])],
         null,
         [ParamField("processInstanceKey", "path", "string", true, "The assigned key of the process instance, which acts as a unique identifier for this process instance.", null, "", "2251799813690746")],
+        IdempotencyKey.init,
     ),
     Command(
         "migrateProcessInstance",
@@ -3928,6 +4096,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("processInstanceKey", "path", "string", true, "The key of the process instance that should be migrated.", null, "", "2251799813690746")],
+        IdempotencyKey.init,
     ),
     Command(
         "modifyProcessInstance",
@@ -3953,6 +4122,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("processInstanceKey", "path", "string", true, "The key of the process instance that should be modified.", null, "", "2251799813690746")],
+        IdempotencyKey.init,
     ),
     Command(
         "resumeProcessInstance",
@@ -3978,6 +4148,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("processInstanceKey", "path", "string", true, "The key of the process instance to resume.", null, "", "2251799813690746")],
+        IdempotencyKey.init,
     ),
     Command(
         "getProcessInstanceSequenceFlows",
@@ -4003,6 +4174,7 @@ immutable Command[] catalog = [
         [ResponseField("items", "array", [ResponseField("sequenceFlowId", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("processDefinitionId", "string", null), ResponseField("elementId", "string", null), ResponseField("tenantId", "string", null)])],
         null,
         [ParamField("processInstanceKey", "path", "string", true, "The assigned key of the process instance, which acts as a unique identifier for this process instance.", null, "", "2251799813690746")],
+        IdempotencyKey.init,
     ),
     Command(
         "getProcessInstanceStatistics",
@@ -4028,6 +4200,7 @@ immutable Command[] catalog = [
         [ResponseField("items", "array", [ResponseField("elementId", "string", null), ResponseField("active", "integer", null), ResponseField("canceled", "integer", null), ResponseField("incidents", "integer", null), ResponseField("completed", "integer", null)])],
         null,
         [ParamField("processInstanceKey", "path", "string", true, "The assigned key of the process instance, which acts as a unique identifier for this process instance.", null, "", "2251799813690746")],
+        IdempotencyKey.init,
     ),
     Command(
         "getProcessInstanceWaitStateStatistics",
@@ -4053,6 +4226,7 @@ immutable Command[] catalog = [
         [ResponseField("items", "array", [ResponseField("elementId", "string", null), ResponseField("waitingCount", "integer", null)])],
         null,
         [ParamField("processInstanceKey", "path", "string", true, "The assigned key of the process instance, which acts as a unique identifier for this process instance.", null, "", "2251799813690746")],
+        IdempotencyKey.init,
     ),
     Command(
         "suspendProcessInstance",
@@ -4078,6 +4252,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("processInstanceKey", "path", "string", true, "The key of the process instance to suspend.", null, "", "2251799813690746")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchResources",
@@ -4103,6 +4278,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("resourceName", "string", null), ResponseField("version", "integer", null), ResponseField("versionTag", "string", null), ResponseField("resourceId", "string", null), ResponseField("tenantId", "string", null), ResponseField("resourceKey", "string", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getResource",
@@ -4128,6 +4304,7 @@ immutable Command[] catalog = [
         [ResponseField("resourceName", "string", null), ResponseField("version", "integer", null), ResponseField("versionTag", "string", null), ResponseField("resourceId", "string", null), ResponseField("tenantId", "string", null), ResponseField("resourceKey", "string", null)],
         null,
         [ParamField("resourceKey", "path", "string", true, "The unique key identifying the resource.", null, "", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "getResourceContent",
@@ -4153,6 +4330,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("resourceKey", "path", "string", true, "The unique key identifying the RPA resource.", null, "", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "getResourceContentBinary",
@@ -4178,6 +4356,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("resourceKey", "path", "string", true, "The unique key identifying the resource.", null, "", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "deleteResource",
@@ -4203,6 +4382,7 @@ immutable Command[] catalog = [
         [ResponseField("resourceKey", "string", null), ResponseField("batchOperation", "object", [ResponseField("batchOperationKey", "string", null), ResponseField("batchOperationType", "string", null)])],
         null,
         [ParamField("resourceKey", "path", "string", true, "The key of the resource to delete. This can be the key of a process definition, the key of a decision requirements definition or the key of a form definition", null, "", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "createRole",
@@ -4228,6 +4408,7 @@ immutable Command[] catalog = [
         [ResponseField("roleId", "string", null), ResponseField("name", "string", null), ResponseField("description", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "searchRoles",
@@ -4253,6 +4434,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("name", "string", null), ResponseField("roleId", "string", null), ResponseField("description", "string", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getRole",
@@ -4278,6 +4460,7 @@ immutable Command[] catalog = [
         [ResponseField("name", "string", null), ResponseField("roleId", "string", null), ResponseField("description", "string", null)],
         null,
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin")],
+        IdempotencyKey.init,
     ),
     Command(
         "updateRole",
@@ -4303,6 +4486,7 @@ immutable Command[] catalog = [
         [ResponseField("name", "string", null), ResponseField("description", "string", null), ResponseField("roleId", "string", null)],
         null,
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin")],
+        IdempotencyKey.init,
     ),
     Command(
         "deleteRole",
@@ -4328,6 +4512,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchClientsForRole",
@@ -4353,6 +4538,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("clientId", "string", null)])],
         null,
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin")],
+        IdempotencyKey.init,
     ),
     Command(
         "assignRoleToClient",
@@ -4378,6 +4564,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin"), ParamField("clientId", "path", "string", true, "The client ID.", null, "", "my-application")],
+        IdempotencyKey.init,
     ),
     Command(
         "unassignRoleFromClient",
@@ -4403,6 +4590,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin"), ParamField("clientId", "path", "string", true, "The client ID.", null, "", "my-application")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchGroupsForRole",
@@ -4428,6 +4616,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("groupId", "string", null)])],
         null,
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin")],
+        IdempotencyKey.init,
     ),
     Command(
         "assignRoleToGroup",
@@ -4453,6 +4642,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin"), ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering")],
+        IdempotencyKey.init,
     ),
     Command(
         "unassignRoleFromGroup",
@@ -4478,6 +4668,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin"), ParamField("groupId", "path", "string", true, "The group ID.", null, "", "engineering")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchMappingRulesForRole",
@@ -4503,6 +4694,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("claimName", "string", null), ResponseField("claimValue", "string", null), ResponseField("name", "string", null), ResponseField("mappingRuleId", "string", null)])],
         null,
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin")],
+        IdempotencyKey.init,
     ),
     Command(
         "assignRoleToMappingRule",
@@ -4528,6 +4720,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin"), ParamField("mappingRuleId", "path", "string", true, "The mapping rule ID.", null, "", "my-mapping-rule")],
+        IdempotencyKey.init,
     ),
     Command(
         "unassignRoleFromMappingRule",
@@ -4553,6 +4746,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin"), ParamField("mappingRuleId", "path", "string", true, "The mapping rule ID.", null, "", "my-mapping-rule")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchUsersForRole",
@@ -4578,6 +4772,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("username", "string", null)])],
         null,
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin")],
+        IdempotencyKey.init,
     ),
     Command(
         "assignRoleToUser",
@@ -4603,6 +4798,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin"), ParamField("username", "path", "string", true, "The user username.", null, "", "swillis")],
+        IdempotencyKey.init,
     ),
     Command(
         "unassignRoleFromUser",
@@ -4628,6 +4824,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("roleId", "path", "string", true, "The role ID.", null, "", "admin"), ParamField("username", "path", "string", true, "The user username.", null, "", "swillis")],
+        IdempotencyKey.init,
     ),
     Command(
         "resolveSecrets",
@@ -4653,6 +4850,7 @@ immutable Command[] catalog = [
         [ResponseField("resolved", "array", [ResponseField("reference", "string", null), ResponseField("value", "string", null)]), ResponseField("errors", "array", [ResponseField("reference", "string", null), ResponseField("code", "string", null), ResponseField("message", "string", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "listSecrets",
@@ -4678,6 +4876,7 @@ immutable Command[] catalog = [
         [ResponseField("references", "array", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "createAdminUser",
@@ -4703,6 +4902,7 @@ immutable Command[] catalog = [
         [ResponseField("username", "string", null), ResponseField("name", "string", null), ResponseField("email", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "broadcastSignal",
@@ -4728,6 +4928,7 @@ immutable Command[] catalog = [
         [ResponseField("tenantId", "string", null), ResponseField("signalKey", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getStatus",
@@ -4753,6 +4954,7 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getUsageMetrics",
@@ -4778,6 +4980,7 @@ immutable Command[] catalog = [
         [ResponseField("processInstances", "integer", null), ResponseField("decisionInstances", "integer", null), ResponseField("assignees", "integer", null), ResponseField("activeTenants", "integer", null), ResponseField("tenants", "object", null)],
         null,
         [ParamField("startTime", "query", "string", true, "The start date for usage metrics, including this date. Value in ISO 8601 format.", null, "", "2025-06-07T13:14:15Z"), ParamField("endTime", "query", "string", true, "The end date for usage metrics, including this date. Value in ISO 8601 format.", null, "", "2025-06-07T13:14:15Z"), ParamField("tenantId", "query", "string", false, "Restrict results to a specific tenant ID. If not provided, results for all tenants are returned.", null, "", "customer-service"), ParamField("withTenants", "query", "boolean", false, "Whether to return tenant metrics in addition to the total metrics or not. Default false.", null, "false", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "getSystemConfiguration",
@@ -4803,6 +5006,7 @@ immutable Command[] catalog = [
         [ResponseField("jobMetrics", "object", [ResponseField("enabled", "boolean", null), ResponseField("exportInterval", "string", null), ResponseField("maxWorkerNameLength", "integer", null), ResponseField("maxJobTypeLength", "integer", null), ResponseField("maxTenantIdLength", "integer", null), ResponseField("maxUniqueKeys", "integer", null)]), ResponseField("components", "object", [ResponseField("active", "array", null)]), ResponseField("deployment", "object", [ResponseField("isMultiTenancyEnabled", "boolean", null), ResponseField("isTenantsApiEnabled", "boolean", null), ResponseField("isWaitStatesEnabled", "boolean", null), ResponseField("maxRequestSize", "integer", null)]), ResponseField("authentication", "object", [ResponseField("canLogout", "boolean", null), ResponseField("isLoginDelegated", "boolean", null), ResponseField("isCamundaGroupsEnabled", "boolean", null)]), ResponseField("cloud", "object", [ResponseField("stage", "string", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "createTenant",
@@ -4828,6 +5032,7 @@ immutable Command[] catalog = [
         [ResponseField("tenantId", "string", null), ResponseField("name", "string", null), ResponseField("description", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "searchTenants",
@@ -4853,6 +5058,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("name", "string", null), ResponseField("tenantId", "string", null), ResponseField("description", "string", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getTenant",
@@ -4878,6 +5084,7 @@ immutable Command[] catalog = [
         [ResponseField("name", "string", null), ResponseField("tenantId", "string", null), ResponseField("description", "string", null)],
         null,
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service")],
+        IdempotencyKey.init,
     ),
     Command(
         "updateTenant",
@@ -4903,6 +5110,7 @@ immutable Command[] catalog = [
         [ResponseField("tenantId", "string", null), ResponseField("name", "string", null), ResponseField("description", "string", null)],
         null,
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service")],
+        IdempotencyKey.init,
     ),
     Command(
         "deleteTenant",
@@ -4928,6 +5136,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchClientsForTenant",
@@ -4953,6 +5162,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("clientId", "string", null)])],
         null,
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service")],
+        IdempotencyKey.init,
     ),
     Command(
         "assignClientToTenant",
@@ -4978,6 +5188,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service"), ParamField("clientId", "path", "string", true, "The unique identifier of the application.", null, "", "my-application")],
+        IdempotencyKey.init,
     ),
     Command(
         "unassignClientFromTenant",
@@ -5003,6 +5214,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service"), ParamField("clientId", "path", "string", true, "The unique identifier of the application.", null, "", "my-application")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchGroupIdsForTenant",
@@ -5028,6 +5240,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("groupId", "string", null)])],
         null,
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service")],
+        IdempotencyKey.init,
     ),
     Command(
         "assignGroupToTenant",
@@ -5053,6 +5266,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service"), ParamField("groupId", "path", "string", true, "The unique identifier of the group.", null, "", "engineering")],
+        IdempotencyKey.init,
     ),
     Command(
         "unassignGroupFromTenant",
@@ -5078,6 +5292,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service"), ParamField("groupId", "path", "string", true, "The unique identifier of the group.", null, "", "engineering")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchMappingRulesForTenant",
@@ -5103,6 +5318,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("claimName", "string", null), ResponseField("claimValue", "string", null), ResponseField("name", "string", null), ResponseField("mappingRuleId", "string", null)])],
         null,
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service")],
+        IdempotencyKey.init,
     ),
     Command(
         "assignMappingRuleToTenant",
@@ -5128,6 +5344,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service"), ParamField("mappingRuleId", "path", "string", true, "The unique identifier of the mapping rule.", null, "", "my-mapping-rule")],
+        IdempotencyKey.init,
     ),
     Command(
         "unassignMappingRuleFromTenant",
@@ -5153,6 +5370,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service"), ParamField("mappingRuleId", "path", "string", true, "The unique identifier of the mapping rule.", null, "", "my-mapping-rule")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchRolesForTenant",
@@ -5178,6 +5396,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("name", "string", null), ResponseField("roleId", "string", null), ResponseField("description", "string", null)])],
         null,
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service")],
+        IdempotencyKey.init,
     ),
     Command(
         "assignRoleToTenant",
@@ -5203,6 +5422,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service"), ParamField("roleId", "path", "string", true, "The unique identifier of the role.", null, "", "admin")],
+        IdempotencyKey.init,
     ),
     Command(
         "unassignRoleFromTenant",
@@ -5228,6 +5448,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service"), ParamField("roleId", "path", "string", true, "The unique identifier of the role.", null, "", "admin")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchUsersForTenant",
@@ -5253,6 +5474,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("username", "string", null)])],
         null,
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service")],
+        IdempotencyKey.init,
     ),
     Command(
         "assignUserToTenant",
@@ -5278,6 +5500,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service"), ParamField("username", "path", "string", true, "The unique identifier of the user.", null, "", "swillis")],
+        IdempotencyKey.init,
     ),
     Command(
         "unassignUserFromTenant",
@@ -5303,6 +5526,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("tenantId", "path", "string", true, "The unique identifier of the tenant.", null, "", "customer-service"), ParamField("username", "path", "string", true, "The unique identifier of the user.", null, "", "swillis")],
+        IdempotencyKey.init,
     ),
     Command(
         "getTopology",
@@ -5328,6 +5552,7 @@ immutable Command[] catalog = [
         [ResponseField("brokers", "array", [ResponseField("nodeId", "integer", null), ResponseField("brokerId", "string", null), ResponseField("host", "string", null), ResponseField("port", "integer", null), ResponseField("partitions", "array", [ResponseField("partitionId", "integer", null), ResponseField("role", "string", null), ResponseField("health", "string", null), ResponseField("state", "string", null)]), ResponseField("version", "string", null)]), ResponseField("clusterId", "string", null), ResponseField("clusterSize", "integer", null), ResponseField("partitionsCount", "integer", null), ResponseField("replicationFactor", "integer", null), ResponseField("gatewayVersion", "string", null), ResponseField("lastCompletedChangeId", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "changeClusterMode",
@@ -5353,6 +5578,7 @@ immutable Command[] catalog = [
         [ResponseField("changeId", "string", null), ResponseField("plannedChanges", "array", [ResponseField("physicalTenantId", "string", null), ResponseField("operations", "array", [ResponseField("operation", "string", null), ResponseField("mode", "string", null)])])],
         null,
         [ParamField("mode", "query", "string", true, "The target cluster mode.", ["PROCESSING", "RECOVERING"], "", ""), ParamField("dryRun", "query", "boolean", false, "If true, the requested change is only validated and the resulting plan is returned, without applying it to the cluster.", null, "false", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "getRestoreStatus",
@@ -5378,6 +5604,7 @@ immutable Command[] catalog = [
         [ResponseField("status", "string", null), ResponseField("changeId", "string", null), ResponseField("startedAt", "string", null), ResponseField("brokers", "array", [ResponseField("brokerId", "string", null), ResponseField("partitionsRestored", "integer", null), ResponseField("partitionsToRestore", "integer", null), ResponseField("partitions", "array", [ResponseField("partitionId", "integer", null), ResponseField("state", "string", null), ResponseField("backupIds", "array", null), ResponseField("completedAt", "string", null)])])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "restore",
@@ -5403,6 +5630,7 @@ immutable Command[] catalog = [
         [ResponseField("changeId", "string", null), ResponseField("plannedChanges", "array", [ResponseField("physicalTenantId", "string", null), ResponseField("operations", "array", [ResponseField("operation", "string", null), ResponseField("brokerId", "string", null), ResponseField("partitionId", "integer", null), ResponseField("backupIds", "array", null), ResponseField("mode", "string", null)])])],
         null,
         [ParamField("dryRun", "query", "boolean", false, "If true, the requested change is only validated and the resulting plan is returned, without applying it to the cluster.", null, "false", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "getClusterExportingStatus",
@@ -5428,6 +5656,7 @@ immutable Command[] catalog = [
         [ResponseField("status", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "pauseClusterExporting",
@@ -5453,6 +5682,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("soft", "query", "boolean", false, "If true, soft-pauses exporting instead of a hard pause.", null, "false", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "resumeClusterExporting",
@@ -5478,6 +5708,7 @@ immutable Command[] catalog = [
         null,
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "listRuntimeBackupsAsClusterAdmin",
@@ -5503,6 +5734,7 @@ immutable Command[] catalog = [
         [ResponseField("backupId", "integer", null), ResponseField("state", "string", null), ResponseField("failureReason", "string", null), ResponseField("physicalTenants", "array", [ResponseField("physicalTenantId", "string", null), ResponseField("state", "string", null), ResponseField("failureReason", "string", null), ResponseField("details", "array", [ResponseField("partitionId", "integer", null), ResponseField("state", "string", null), ResponseField("failureReason", "string", null), ResponseField("createdAt", "string", null), ResponseField("lastUpdatedAt", "string", null), ResponseField("snapshotId", "string", null), ResponseField("firstLogPosition", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("brokerId", "integer", null), ResponseField("brokerVersion", "string", null)])])],
         null,
         [ParamField("physicalTenantId", "query", "string", false, "The physical tenant to apply the change to. When omitted, or when passed with an empty value, the change is applied to every physical tenant of the cluster.", null, "", "default"), ParamField("prefix", "query", "string", false, "A prefix that backup ids must match, ending in a single '*'. If omitted, all backups are returned.", null, "", "17567*")],
+        IdempotencyKey.init,
     ),
     Command(
         "takeRuntimeBackupAsClusterAdmin",
@@ -5528,6 +5760,7 @@ immutable Command[] catalog = [
         [ResponseField("physicalTenants", "array", [ResponseField("physicalTenantId", "string", null), ResponseField("backupId", "integer", null), ResponseField("outcome", "string", null), ResponseField("reason", "string", null)])],
         null,
         [ParamField("physicalTenantId", "query", "string", false, "The physical tenant to apply the change to. When omitted, or when passed with an empty value, the change is applied to every physical tenant of the cluster.", null, "", "default")],
+        IdempotencyKey.init,
     ),
     Command(
         "getRuntimeBackupStateAsClusterAdmin",
@@ -5553,6 +5786,7 @@ immutable Command[] catalog = [
         [ResponseField("physicalTenants", "array", [ResponseField("physicalTenantId", "string", null), ResponseField("state", "object", [ResponseField("checkpointStates", "array", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)]), ResponseField("backupStates", "array", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("firstLogPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)]), ResponseField("ranges", "array", [ResponseField("partitionId", "integer", null), ResponseField("start", "object", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("firstLogPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)]), ResponseField("end", "object", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("firstLogPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)])])])])],
         null,
         [ParamField("physicalTenantId", "query", "string", false, "The physical tenant to apply the change to. When omitted, or when passed with an empty value, the change is applied to every physical tenant of the cluster.", null, "", "default")],
+        IdempotencyKey.init,
     ),
     Command(
         "deleteRuntimeBackupStateAsClusterAdmin",
@@ -5578,6 +5812,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("physicalTenantId", "query", "string", false, "The physical tenant to apply the change to. When omitted, or when passed with an empty value, the change is applied to every physical tenant of the cluster.", null, "", "default")],
+        IdempotencyKey.init,
     ),
     Command(
         "syncRuntimeBackupStateAsClusterAdmin",
@@ -5603,6 +5838,7 @@ immutable Command[] catalog = [
         [ResponseField("physicalTenants", "array", [ResponseField("physicalTenantId", "string", null), ResponseField("state", "object", [ResponseField("checkpointStates", "array", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)]), ResponseField("backupStates", "array", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("firstLogPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)]), ResponseField("ranges", "array", [ResponseField("partitionId", "integer", null), ResponseField("start", "object", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("firstLogPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)]), ResponseField("end", "object", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("firstLogPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)])])])])],
         null,
         [ParamField("physicalTenantId", "query", "string", false, "The physical tenant to apply the change to. When omitted, or when passed with an empty value, the change is applied to every physical tenant of the cluster.", null, "", "default")],
+        IdempotencyKey.init,
     ),
     Command(
         "getRuntimeBackupAsClusterAdmin",
@@ -5628,6 +5864,7 @@ immutable Command[] catalog = [
         [ResponseField("backupId", "integer", null), ResponseField("state", "string", null), ResponseField("failureReason", "string", null), ResponseField("physicalTenants", "array", [ResponseField("physicalTenantId", "string", null), ResponseField("state", "string", null), ResponseField("failureReason", "string", null), ResponseField("details", "array", [ResponseField("partitionId", "integer", null), ResponseField("state", "string", null), ResponseField("failureReason", "string", null), ResponseField("createdAt", "string", null), ResponseField("lastUpdatedAt", "string", null), ResponseField("snapshotId", "string", null), ResponseField("firstLogPosition", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("brokerId", "integer", null), ResponseField("brokerVersion", "string", null)])])],
         null,
         [ParamField("backupId", "path", "integer", true, "The id of the backup.", null, "", "1"), ParamField("physicalTenantId", "query", "string", false, "The physical tenant to apply the change to. When omitted, or when passed with an empty value, the change is applied to every physical tenant of the cluster.", null, "", "default")],
+        IdempotencyKey.init,
     ),
     Command(
         "deleteRuntimeBackupAsClusterAdmin",
@@ -5653,6 +5890,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("backupId", "path", "integer", true, "The id of the backup.", null, "", "1"), ParamField("physicalTenantId", "query", "string", false, "The physical tenant to apply the change to. When omitted, or when passed with an empty value, the change is applied to every physical tenant of the cluster.", null, "", "default")],
+        IdempotencyKey.init,
     ),
     Command(
         "listHistoryBackupsAsClusterAdmin",
@@ -5678,6 +5916,7 @@ immutable Command[] catalog = [
         [ResponseField("backupId", "integer", null), ResponseField("physicalTenants", "array", [ResponseField("physicalTenantId", "string", null), ResponseField("state", "string", null), ResponseField("failureReason", "string", null), ResponseField("details", "array", [ResponseField("snapshotName", "string", null), ResponseField("state", "string", null), ResponseField("startTime", "string", null), ResponseField("failures", "array", null)])])],
         null,
         [ParamField("physicalTenantId", "query", "string", false, "The physical tenant to apply the change to. When omitted, or when passed with an empty value, the change is applied to every physical tenant of the cluster.", null, "", "default"), ParamField("prefix", "query", "string", false, "A prefix that backup ids must match, ending in a single '*'. If omitted, all backups are returned.", null, "", "17567*"), ParamField("verbose", "query", "boolean", false, "Whether to ask the secondary storage for snapshot-level detail. Setting this to `false` makes the query cheaper, but the store then reports neither snapshot state nor start time, so both the per-snapshot `details` and the per-tenant `state` are incomplete and the listing order is unspecified.", null, "true", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "takeHistoryBackupAsClusterAdmin",
@@ -5703,6 +5942,7 @@ immutable Command[] catalog = [
         [ResponseField("backupId", "integer", null), ResponseField("physicalTenants", "array", [ResponseField("physicalTenantId", "string", null), ResponseField("scheduledSnapshots", "array", null)])],
         null,
         [ParamField("physicalTenantId", "query", "string", false, "The physical tenant to apply the change to. When omitted, or when passed with an empty value, the change is applied to every physical tenant of the cluster.", null, "", "default")],
+        IdempotencyKey.init,
     ),
     Command(
         "getHistoryBackupAsClusterAdmin",
@@ -5728,6 +5968,7 @@ immutable Command[] catalog = [
         [ResponseField("backupId", "integer", null), ResponseField("physicalTenants", "array", [ResponseField("physicalTenantId", "string", null), ResponseField("state", "string", null), ResponseField("failureReason", "string", null), ResponseField("details", "array", [ResponseField("snapshotName", "string", null), ResponseField("state", "string", null), ResponseField("startTime", "string", null), ResponseField("failures", "array", null)])])],
         null,
         [ParamField("backupId", "path", "integer", true, "The id of the backup.", null, "", "1"), ParamField("physicalTenantId", "query", "string", false, "The physical tenant to apply the change to. When omitted, or when passed with an empty value, the change is applied to every physical tenant of the cluster.", null, "", "default")],
+        IdempotencyKey.init,
     ),
     Command(
         "deleteHistoryBackupAsClusterAdmin",
@@ -5753,6 +5994,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("backupId", "path", "integer", true, "The id of the backup.", null, "", "1"), ParamField("physicalTenantId", "query", "string", false, "The physical tenant to apply the change to. When omitted, or when passed with an empty value, the change is applied to every physical tenant of the cluster.", null, "", "default")],
+        IdempotencyKey.init,
     ),
     Command(
         "changeClusterModeAsClusterAdmin",
@@ -5778,6 +6020,7 @@ immutable Command[] catalog = [
         [ResponseField("changeId", "string", null), ResponseField("plannedChanges", "array", [ResponseField("physicalTenantId", "string", null), ResponseField("operations", "array", [ResponseField("operation", "string", null), ResponseField("mode", "string", null)])])],
         null,
         [ParamField("mode", "query", "string", true, "The target cluster mode.", ["PROCESSING", "RECOVERING"], "", ""), ParamField("physicalTenantId", "query", "string", false, "The physical tenant to apply the change to. When omitted, or when passed with an empty value, the change is applied to every physical tenant of the cluster.", null, "", "default"), ParamField("dryRun", "query", "boolean", false, "If true, the requested change is only validated and the resulting plan is returned, without applying it to the cluster.", null, "false", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "getClusterRebalance",
@@ -5803,6 +6046,7 @@ immutable Command[] catalog = [
         [ResponseField("state", "string", null), ResponseField("partitions", "array", [ResponseField("partitionId", "integer", null), ResponseField("physicalTenantId", "string", null), ResponseField("currentLeader", "string", null), ResponseField("desiredLeader", "string", null), ResponseField("state", "string", null)]), ResponseField("runningRebalance", "object", [ResponseField("rebalanceId", "integer", null), ResponseField("partitions", "array", [ResponseField("partitionId", "integer", null), ResponseField("physicalTenantId", "string", null), ResponseField("currentLeader", "string", null), ResponseField("desiredLeader", "string", null), ResponseField("progress", "string", null), ResponseField("result", "string", null)]), ResponseField("startedAt", "string", null), ResponseField("dryRun", "boolean", null), ResponseField("cancelRequested", "boolean", null)]), ResponseField("lastCompletedRebalance", "object", [ResponseField("rebalanceId", "integer", null), ResponseField("partitions", "array", [ResponseField("partitionId", "integer", null), ResponseField("physicalTenantId", "string", null), ResponseField("currentLeader", "string", null), ResponseField("desiredLeader", "string", null), ResponseField("progress", "string", null), ResponseField("result", "string", null)]), ResponseField("startedAt", "string", null), ResponseField("finishedAt", "string", null), ResponseField("result", "string", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "triggerClusterRebalance",
@@ -5828,6 +6072,7 @@ immutable Command[] catalog = [
         [ResponseField("state", "string", null), ResponseField("partitions", "array", [ResponseField("partitionId", "integer", null), ResponseField("physicalTenantId", "string", null), ResponseField("currentLeader", "string", null), ResponseField("desiredLeader", "string", null), ResponseField("state", "string", null)]), ResponseField("runningRebalance", "object", [ResponseField("rebalanceId", "integer", null), ResponseField("partitions", "array", [ResponseField("partitionId", "integer", null), ResponseField("physicalTenantId", "string", null), ResponseField("currentLeader", "string", null), ResponseField("desiredLeader", "string", null), ResponseField("progress", "string", null), ResponseField("result", "string", null)]), ResponseField("startedAt", "string", null), ResponseField("dryRun", "boolean", null), ResponseField("cancelRequested", "boolean", null)]), ResponseField("lastCompletedRebalance", "object", [ResponseField("rebalanceId", "integer", null), ResponseField("partitions", "array", [ResponseField("partitionId", "integer", null), ResponseField("physicalTenantId", "string", null), ResponseField("currentLeader", "string", null), ResponseField("desiredLeader", "string", null), ResponseField("progress", "string", null), ResponseField("result", "string", null)]), ResponseField("startedAt", "string", null), ResponseField("finishedAt", "string", null), ResponseField("result", "string", null)])],
         null,
         [ParamField("dryRun", "query", "boolean", false, "If true, report the plan the rebalance would carry out without pausing any partition or transferring any leadership.", null, "false", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "cancelClusterRebalance",
@@ -5853,6 +6098,7 @@ immutable Command[] catalog = [
         [ResponseField("wasRunning", "boolean", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "restoreAsClusterAdmin",
@@ -5878,6 +6124,7 @@ immutable Command[] catalog = [
         [ResponseField("changeId", "string", null), ResponseField("plannedChanges", "array", [ResponseField("physicalTenantId", "string", null), ResponseField("operations", "array", [ResponseField("operation", "string", null), ResponseField("brokerId", "string", null), ResponseField("partitionId", "integer", null), ResponseField("backupIds", "array", null), ResponseField("mode", "string", null)])])],
         null,
         [ParamField("physicalTenantId", "query", "string", false, "The physical tenant to apply the change to. When omitted, or when passed with an empty value, the change is applied to every physical tenant of the cluster.", null, "", "default"), ParamField("dryRun", "query", "boolean", false, "If true, the requested change is only validated and the resulting plan is returned, without applying it to the cluster.", null, "false", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "getClusterStatus",
@@ -5903,6 +6150,7 @@ immutable Command[] catalog = [
         [ResponseField("status", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getClusterUpgradeStatus",
@@ -5928,6 +6176,7 @@ immutable Command[] catalog = [
         [ResponseField("status", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getClusterTopology",
@@ -5953,6 +6202,7 @@ immutable Command[] catalog = [
         [ResponseField("brokers", "array", [ResponseField("brokerId", "string", null), ResponseField("host", "string", null), ResponseField("port", "integer", null), ResponseField("version", "string", null)]), ResponseField("physicalTenants", "array", [ResponseField("physicalTenantId", "string", null), ResponseField("partitionsCount", "integer", null), ResponseField("replicationFactor", "integer", null), ResponseField("lastCompletedChangeId", "string", null), ResponseField("brokers", "array", [ResponseField("brokerId", "string", null), ResponseField("partitions", "array", [ResponseField("partitionId", "integer", null), ResponseField("role", "string", null), ResponseField("health", "string", null), ResponseField("state", "string", null)])])])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "createUser",
@@ -5978,6 +6228,7 @@ immutable Command[] catalog = [
         [ResponseField("username", "string", null), ResponseField("name", "string", null), ResponseField("email", "string", null)],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "searchUsers",
@@ -6003,6 +6254,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("username", "string", null), ResponseField("name", "string", null), ResponseField("email", "string", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getUser",
@@ -6028,6 +6280,7 @@ immutable Command[] catalog = [
         [ResponseField("username", "string", null), ResponseField("name", "string", null), ResponseField("email", "string", null)],
         null,
         [ParamField("username", "path", "string", true, "The username of the user.", null, "", "swillis")],
+        IdempotencyKey.init,
     ),
     Command(
         "updateUser",
@@ -6053,6 +6306,7 @@ immutable Command[] catalog = [
         [ResponseField("username", "string", null), ResponseField("name", "string", null), ResponseField("email", "string", null)],
         null,
         [ParamField("username", "path", "string", true, "The username of the user to update.", null, "", "swillis")],
+        IdempotencyKey.init,
     ),
     Command(
         "deleteUser",
@@ -6078,6 +6332,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("username", "path", "string", true, "The username of the user to delete.", null, "", "swillis")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchUserTasks",
@@ -6103,6 +6358,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("name", "string", null), ResponseField("state", "string", null), ResponseField("assignee", "string", null), ResponseField("elementId", "string", null), ResponseField("candidateGroups", "array", null), ResponseField("candidateUsers", "array", null), ResponseField("processDefinitionId", "string", null), ResponseField("creationDate", "string", null), ResponseField("completionDate", "string", null), ResponseField("followUpDate", "string", null), ResponseField("dueDate", "string", null), ResponseField("tenantId", "string", null), ResponseField("externalFormReference", "string", null), ResponseField("processDefinitionVersion", "integer", null), ResponseField("customHeaders", "object", null), ResponseField("priority", "integer", null), ResponseField("isSuspended", "boolean", null), ResponseField("userTaskKey", "string", null), ResponseField("elementInstanceKey", "string", null), ResponseField("processName", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("businessId", "string", null), ResponseField("formKey", "string", null), ResponseField("tags", "array", null)])],
         null,
         null,
+        IdempotencyKey.init,
     ),
     Command(
         "getUserTask",
@@ -6128,6 +6384,7 @@ immutable Command[] catalog = [
         [ResponseField("name", "string", null), ResponseField("state", "string", null), ResponseField("assignee", "string", null), ResponseField("elementId", "string", null), ResponseField("candidateGroups", "array", null), ResponseField("candidateUsers", "array", null), ResponseField("processDefinitionId", "string", null), ResponseField("creationDate", "string", null), ResponseField("completionDate", "string", null), ResponseField("followUpDate", "string", null), ResponseField("dueDate", "string", null), ResponseField("tenantId", "string", null), ResponseField("externalFormReference", "string", null), ResponseField("processDefinitionVersion", "integer", null), ResponseField("customHeaders", "object", null), ResponseField("priority", "integer", null), ResponseField("isSuspended", "boolean", null), ResponseField("userTaskKey", "string", null), ResponseField("elementInstanceKey", "string", null), ResponseField("processName", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("businessId", "string", null), ResponseField("formKey", "string", null), ResponseField("tags", "array", null)],
         null,
         [ParamField("userTaskKey", "path", "string", true, "The user task key.", null, "", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "updateUserTask",
@@ -6153,6 +6410,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("userTaskKey", "path", "string", true, "The key of the user task to update.", null, "", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "unassignUserTask",
@@ -6178,6 +6436,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("userTaskKey", "path", "string", true, "The key of the user task.", null, "", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "assignUserTask",
@@ -6203,6 +6462,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("userTaskKey", "path", "string", true, "The key of the user task to assign.", null, "", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchUserTaskAuditLogs",
@@ -6228,6 +6488,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("auditLogKey", "string", null), ResponseField("entityKey", "string", null), ResponseField("entityType", "string", null), ResponseField("operationType", "string", null), ResponseField("batchOperationKey", "string", null), ResponseField("batchOperationType", "string", null), ResponseField("timestamp", "string", null), ResponseField("actorId", "string", null), ResponseField("actorType", "string", null), ResponseField("agentElementId", "string", null), ResponseField("tenantId", "string", null), ResponseField("result", "string", null), ResponseField("category", "string", null), ResponseField("processDefinitionId", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("elementInstanceKey", "string", null), ResponseField("jobKey", "string", null), ResponseField("userTaskKey", "string", null), ResponseField("decisionRequirementsId", "string", null), ResponseField("decisionRequirementsKey", "string", null), ResponseField("decisionDefinitionId", "string", null), ResponseField("decisionDefinitionKey", "string", null), ResponseField("decisionEvaluationKey", "string", null), ResponseField("deploymentKey", "string", null), ResponseField("formKey", "string", null), ResponseField("resourceKey", "string", null), ResponseField("relatedEntityKey", "string", null), ResponseField("relatedEntityType", "string", null), ResponseField("entityDescription", "string", null), ResponseField("inboundChannelType", "string", null), ResponseField("inboundChannelToolName", "string", null)])],
         null,
         [ParamField("userTaskKey", "path", "string", true, "The key of the user task.", null, "", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "completeUserTask",
@@ -6253,6 +6514,7 @@ immutable Command[] catalog = [
         null,
         null,
         [ParamField("userTaskKey", "path", "string", true, "The key of the user task to complete.", null, "", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchUserTaskEffectiveVariables",
@@ -6278,6 +6540,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("name", "string", null), ResponseField("tenantId", "string", null), ResponseField("variableKey", "string", null), ResponseField("scopeKey", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("value", "string", null), ResponseField("isTruncated", "boolean", null)])],
         null,
         [ParamField("userTaskKey", "path", "string", true, "The key of the user task.", null, "", ""), ParamField("truncateValues", "query", "boolean", false, "When true (default), long variable values in the response are truncated. When false, full variable values are returned.", null, "", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "getUserTaskForm",
@@ -6303,6 +6566,7 @@ immutable Command[] catalog = [
         [ResponseField("tenantId", "string", null), ResponseField("formId", "string", null), ResponseField("schema", "string", null), ResponseField("version", "integer", null), ResponseField("formKey", "string", null)],
         null,
         [ParamField("userTaskKey", "path", "string", true, "The user task key.", null, "", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "lookupUserTask",
@@ -6328,6 +6592,7 @@ immutable Command[] catalog = [
         [ResponseField("userTaskKey", "string", null), ResponseField("state", "string", null), ResponseField("elementId", "string", null), ResponseField("elementInstanceKey", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("processDefinitionId", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("processDefinitionVersion", "integer", null), ResponseField("tenantId", "string", null), ResponseField("assignee", "string", null), ResponseField("candidateGroups", "array", null), ResponseField("candidateUsers", "array", null), ResponseField("dueDate", "string", null), ResponseField("followUpDate", "string", null), ResponseField("formKey", "string", null), ResponseField("externalFormReference", "string", null), ResponseField("customHeaders", "object", null), ResponseField("priority", "integer", null), ResponseField("tags", "array", null), ResponseField("businessId", "string", null), ResponseField("creationDate", "string", null), ResponseField("variables", "object", null)],
         null,
         [ParamField("userTaskKey", "path", "string", true, "The key of the user task to look up.", null, "", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchUserTaskVariables",
@@ -6353,6 +6618,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("name", "string", null), ResponseField("tenantId", "string", null), ResponseField("variableKey", "string", null), ResponseField("scopeKey", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("value", "string", null), ResponseField("isTruncated", "boolean", null)])],
         null,
         [ParamField("userTaskKey", "path", "string", true, "The key of the user task.", null, "", ""), ParamField("truncateValues", "query", "boolean", false, "When true (default), long variable values in the response are truncated. When false, full variable values are returned.", null, "", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchVariableHistory",
@@ -6378,6 +6644,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("variableHistoryItemKey", "string", null), ResponseField("variableKey", "string", null), ResponseField("name", "string", null), ResponseField("scopeKey", "string", null), ResponseField("elementInstanceKey", "string", null), ResponseField("elementId", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("processDefinitionId", "string", null), ResponseField("tenantId", "string", null), ResponseField("timestamp", "string", null), ResponseField("operationType", "string", null), ResponseField("variableOperationType", "string", null), ResponseField("actorType", "string", null), ResponseField("actorId", "string", null), ResponseField("agentElementId", "string", null), ResponseField("value", "string", null), ResponseField("isTruncated", "boolean", null)])],
         null,
         [ParamField("truncateValues", "query", "boolean", false, "When true (default), long variable values in the response are truncated. When false, full variable values are returned where available.", null, "true", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "getVariableHistoryItem",
@@ -6403,6 +6670,7 @@ immutable Command[] catalog = [
         [ResponseField("variableHistoryItemKey", "string", null), ResponseField("variableKey", "string", null), ResponseField("name", "string", null), ResponseField("scopeKey", "string", null), ResponseField("elementInstanceKey", "string", null), ResponseField("elementId", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("processDefinitionId", "string", null), ResponseField("tenantId", "string", null), ResponseField("timestamp", "string", null), ResponseField("operationType", "string", null), ResponseField("variableOperationType", "string", null), ResponseField("actorType", "string", null), ResponseField("actorId", "string", null), ResponseField("agentElementId", "string", null), ResponseField("value", "string", null)],
         null,
         [ParamField("variableHistoryItemKey", "path", "string", true, "The key of the variable history item.", null, "", "2251799813683999")],
+        IdempotencyKey.init,
     ),
     Command(
         "searchVariables",
@@ -6428,6 +6696,7 @@ immutable Command[] catalog = [
         [ResponseField("page", "object", [ResponseField("totalItems", "integer", null), ResponseField("hasMoreTotalItems", "boolean", null), ResponseField("startCursor", "string", null), ResponseField("endCursor", "string", null)]), ResponseField("items", "array", [ResponseField("name", "string", null), ResponseField("tenantId", "string", null), ResponseField("variableKey", "string", null), ResponseField("scopeKey", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("value", "string", null), ResponseField("isTruncated", "boolean", null)])],
         null,
         [ParamField("truncateValues", "query", "boolean", false, "When true (default), long variable values in the response are truncated. When false, full variable values are returned.", null, "", "")],
+        IdempotencyKey.init,
     ),
     Command(
         "getVariable",
@@ -6453,5 +6722,6 @@ immutable Command[] catalog = [
         [ResponseField("name", "string", null), ResponseField("tenantId", "string", null), ResponseField("variableKey", "string", null), ResponseField("scopeKey", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("value", "string", null)],
         null,
         [ParamField("variableKey", "path", "string", true, "The variable key.", null, "", "2251799813683287")],
+        IdempotencyKey.init,
     ),
 ];

@@ -193,6 +193,28 @@ refused unless you pass `--operator`; `x-cli.exclude` removes them
 completely. Extension names are reserved against the built-ins (`cluster`,
 `profile`, `extension`, …). See `d8ctl extension --help`.
 
+### Safe retry: `x-idempotency-key`
+
+An operation that is idempotent on a key can say so, and name the read
+operation that returns the state for that key:
+
+```yaml
+x-idempotency-key:
+  field: issue       # body field, path or query parameter holding the key
+  lookup: getRun     # operationId of the lookup (same spec)
+  lookupParam: key   # its parameter; optional when it has one path parameter
+```
+
+Failures that provably did not apply (connect/TLS, 429, 503) are retried as
+usual. After an ambiguous failure (500, 502, 504, or a network error after
+the request may have been sent) d8ctl does not resend blindly: it calls the
+lookup with the key. Found (2xx): the request was **applied**, the lookup
+response is the output, and a warning says so. Not found (404): **not
+applied**, and the write is retried once. Any other lookup answer leaves the
+state unknown and reports the original error. Operations without the
+extension keep the plain retry and its "may have been applied" note. The
+built-in `cluster` namespace reads the extension too.
+
 ## Connecting to clusters
 
 d8ctl uses the SDK's `CAMUNDA_*` settings (`CAMUNDA_REST_ADDRESS`,

@@ -145,6 +145,7 @@ int run(string[] args, Dirs dirs)
             auto previewHeaders = conn.overrides.get(headersKey,
                 environment.get(headersKey, null));
             writeResult(invoke(client, r, previewHeaders, null, prettyJson(r), stats));
+            idempotencyWarning(r, stats);
             return 0;
         }
         catch (Exception e)
@@ -366,7 +367,7 @@ Failure classify(Exception e, string operation, const RetryStats callStats = nul
     Failure f;
     f.message = e.msg;
     f.operation = operation;
-    if (stats !is null && stats.retried)
+    if (stats !is null && (stats.retried || stats.idempotency.length))
     {
         f.attempts = stats.attempts;
         f.elapsedMs = stats.elapsedMs;
@@ -431,7 +432,16 @@ private int invokeExtension(Dirs dirs, const ref Sources sources, const ref Resu
     client.userAgent = "d8ctl/" ~ cliVersion;
     auto previewHeaders = overrides.get(headersKey, null);
     writeResult(invoke(client, r, previewHeaders, base, prettyJson(r), stats));
+    idempotencyWarning(r, stats);
     return 0;
+}
+
+/// After a successful call that resolved an ambiguous failure through its
+/// `x-idempotency-key` lookup (#42), say how on stderr.
+private void idempotencyWarning(const ref Result r, const RetryStats stats)
+{
+    if (stats.idempotency.length)
+        warn(r, "request failed ambiguously; idempotency key " ~ stats.idempotency);
 }
 
 unittest

@@ -133,6 +133,12 @@ string invoke(Transport client, const ref Result r, string headersJson = null, s
     // Cluster-admin operations live at the bare root, not under /v2.
     const server = c.rootServer ? ServerBase.root : ServerBase.api;
 
+    // x-idempotency-key (#42): a write with a key never blindly resends after
+    // an ambiguous failure; it asks the lookup operation first.
+    const keyValue = idempotencyKeyValue(c, body_, named, pathNames, pathValues);
+    if (keyValue.length)
+        return idempotentInvoke(client, r, stats, path, query, body_, server, keyValue, pretty);
+
     if (c.kind == "void")
     {
         retrying!bool(client, stats, c.method, {
@@ -192,6 +198,9 @@ final class RetryStats
     uint attempts;
     long elapsedMs;
     string method;
+    /// The `x-idempotency-key` resolution after an ambiguous failure (#42):
+    /// `applied …`, `not applied …` or `unknown …`; empty when no lookup ran.
+    string idempotency;
 
     /// Whether the call was retried at all.
     bool retried() const { return attempts > 1; }
@@ -208,6 +217,9 @@ final class RetryStats
     {
         import std.format : format;
 
+        if (idempotency.length)
+            return format(" (after %s attempts over %.1f s; idempotency key %s)",
+                attempts, elapsedMs / 1000.0, idempotency);
         if (!retried) return "";
         auto s = format(" (after %s attempts over %.1f s", attempts, elapsedMs / 1000.0);
         if (mayHaveApplied)
@@ -254,6 +266,173 @@ T retrying(T)(Transport client, RetryStats stats, string method, scope T delegat
             if (stats.attempts >= maxAttempts || !isRetryable(err)) throw err;
             clock.sleep(backoffDelayMs(stats.config, stats.attempts - 1));
         }
+    }
+}
+
+/// The key value of an `x-idempotency-key` operation (#42): the body field,
+/// or the bound path/query value; null when the operation has no extension or
+/// the key was not given (then today's retry behaviour applies).
+string idempotencyKeyValue(const Command* c, JSONValue body_, const string[string] named,
+    const string[] pathNames, const string[] pathValues)
+{
+    const field = c.idempotency.field;
+    if (!field.length)
+        return null;
+    foreach (i, p; pathNames)
+        if (p == field) return pathValues[i];
+    if (body_.type == JSONType.object)
+        if (auto v = field in body_.objectNoRef)
+        {
+            if (v.type == JSONType.string) return v.str;
+            if (v.type == JSONType.null_) return null;
+            return v.toString;
+        }
+    if (isQueryFlag(c, field))
+        if (auto v = field in named) return *v;
+    return null;
+}
+
+/// Whether a network failure message says the request was never sent
+/// (DNS, connect, TLS handshake, queued for a connection): not applied, so
+/// safe to retry for any operation. Anything else may have reached the server.
+bool isNotSentNetworkError(string msg) pure
+{
+    import std.algorithm.searching : canFind;
+    import std.uni : toLower;
+
+    static immutable markers = [
+        "couldn't resolve host", "couldn't resolve proxy", "couldn't connect",
+        "ssl connect error", "ssl peer certificate", "ssl certificate problem",
+        "problem with the local ssl certificate", "problem with the ssl ca cert",
+        "queued for a connection", "host name not resolved", "could not connect",
+        "timed out before sending to", "network error: tls: ", "tls failure",
+    ];
+    const m = msg.toLower;
+    foreach (marker; markers)
+        if (m.canFind(marker)) return true;
+    return false;
+}
+
+/// The outcome of the lookup after an ambiguous failure.
+enum LookupOutcome { applied, notApplied, unknown }
+
+/// Run an `x-idempotency-key` write (#42). Failures that provably did not
+/// apply (connect/TLS, 429, 503) are retried under the normal policy. An
+/// ambiguous failure stops the loop and calls the lookup with the key:
+/// `applied` returns the lookup response (and says so in `stats`), `not
+/// applied` retries the write once. A failing lookup rethrows the original
+/// error with the state reported unknown.
+private string idempotentInvoke(Transport client, const ref Result r, RetryStats stats, string path,
+    string[string] query, JSONValue body_, ServerBase server, string key, bool pretty)
+{
+    import camunda.errors : ApiException, NetworkException;
+    import camunda.retry : backoffDelayMs, isRetryable;
+    import d8ctl.output : formatJson, selectFields;
+
+    auto c = r.command;
+    string send()
+    {
+        if (c.kind == "void")
+        {
+            client.requestVoid(c.method, path, body_, query, server);
+            return "";
+        }
+        if (c.kind == "text")
+            return client.requestText(c.method, path, body_, query, server);
+        auto payload = client.requestJson(c.method, path, body_, query, server);
+        return formatJson(r.flags.fields.length ? selectFields(payload, r.flags.fields, c) : payload, pretty);
+    }
+
+    stats.method = c.method;
+    auto clock = client.clock;
+    const start = clock.nowMs;
+    const maxAttempts = stats.config.maxAttempts < 1 ? 1 : stats.config.maxAttempts;
+    scope (exit) stats.elapsedMs = clock.nowMs - start;
+    while (true)
+    {
+        stats.attempts += 1;
+        Exception err;
+        bool ambiguous;
+        try return send();
+        catch (ApiException e)
+        {
+            err = e;
+            ambiguous = e.status == 500 || e.status == 502 || e.status == 504;
+        }
+        catch (NetworkException e)
+        {
+            err = e;
+            ambiguous = !isNotSentNetworkError(e.msg);
+        }
+        {
+            if (!ambiguous)
+            {
+                if (stats.attempts >= maxAttempts || !isRetryable(err)) throw err;
+                clock.sleep(backoffDelayMs(stats.config, stats.attempts - 1));
+                continue;
+            }
+            string found;
+            final switch (lookupKey(client, c, key, pretty, found))
+            {
+            case LookupOutcome.unknown:
+                stats.idempotency = "unknown (lookup " ~ c.idempotency.lookup ~ " failed: " ~ found
+                    ~ ") — check state before retrying";
+                throw err;
+            case LookupOutcome.applied:
+                stats.idempotency = "applied (" ~ c.idempotency.lookup ~ " found " ~ c.idempotency.field
+                    ~ " '" ~ key ~ "'); the output is the lookup response";
+                return found;
+            case LookupOutcome.notApplied:
+                break;
+            }
+            // Not applied: one more attempt; its failure is final.
+            stats.attempts += 1;
+            stats.idempotency = "not applied (" ~ c.idempotency.lookup ~ " found no " ~ c.idempotency.field
+                ~ " '" ~ key ~ "'); retried once, which failed — check state before retrying";
+            auto out_ = send();
+            stats.idempotency = "not applied (" ~ c.idempotency.lookup ~ " found no " ~ c.idempotency.field
+                ~ " '" ~ key ~ "'); retried once and it succeeded";
+            return out_;
+        }
+    }
+}
+
+/// Call the lookup of `c`'s `x-idempotency-key` with `key`: 2xx is applied
+/// (`found` the response), 404 is not applied; any other failure is
+/// unknown (`found` the error message).
+LookupOutcome lookupKey(Transport client, const Command* c, string key, bool pretty, out string found)
+{
+    import camunda.errors : ApiException, CamundaException;
+    import d8ctl.output : formatJson;
+
+    const id = &c.idempotency;
+    string[string] q;
+    string path = id.lookupPath;
+    if (id.lookupParamInPath)
+        path = substitutePath(path, [id.lookupParam], [key]);
+    else
+        q[id.lookupParam] = key;
+    const server = id.lookupRootServer ? ServerBase.root : ServerBase.api;
+    try
+    {
+        if (id.lookupKind == "void")
+            client.requestVoid(id.lookupMethod, path, JSONValue(null), q, server);
+        else if (id.lookupKind == "text")
+            found = client.requestText(id.lookupMethod, path, JSONValue(null), q, server);
+        else
+            found = formatJson(client.requestJson(id.lookupMethod, path, JSONValue(null), q, server), pretty);
+        return LookupOutcome.applied;
+    }
+    catch (ApiException e)
+    {
+        if (e.status == 404) return LookupOutcome.notApplied;
+        found = e.msg;
+        return LookupOutcome.unknown;
+    }
+    catch (CamundaException e)
+    {
+        found = e.msg;
+        return LookupOutcome.unknown;
     }
 }
 
@@ -665,4 +844,36 @@ unittest
     assert(collectExceptionMsg(requireAllowed(&c, "state", "OPEN"))
         == "--state: 'OPEN' is not one of: open, closed.");
     assertThrown!UsageException(requireAllowed(&c, "tags", "a,c"));
+}
+
+/// #42: the key value comes from the body, a path or a query input; the
+/// not-sent classification keeps connect/TLS failures safely retryable.
+unittest
+{
+    import std.string : indexOf;
+
+    auto c = new Command;
+    c.idempotency.field = "issue";
+    c.optionalQuery = ["issue"];
+    auto body_ = parseJSON(`{"issue": "o/r#1", "n": 2}`);
+    assert(idempotencyKeyValue(c, body_, null, null, null) == "o/r#1");
+    assert(idempotencyKeyValue(c, JSONValue(null), ["issue": "q"], null, null) == "q");
+    assert(idempotencyKeyValue(c, JSONValue(null), null, ["issue"], ["p"]) == "p");
+    assert(idempotencyKeyValue(c, JSONValue(null), null, null, null) is null);
+    c.idempotency.field = "n";
+    assert(idempotencyKeyValue(c, body_, null, null, null) == "2");
+    c.idempotency.field = null;
+    assert(idempotencyKeyValue(c, body_, null, null, null) is null);
+
+    assert(isNotSentNetworkError("network error: Couldn't connect to server"));
+    assert(isNotSentNetworkError("network error: SSL connect error"));
+    assert(!isNotSentNetworkError("network error: Timeout was reached"));
+    assert(!isNotSentNetworkError("network error: Recv failure: Connection reset by peer"));
+
+    auto s = new RetryStats;
+    s.attempts = 2;
+    s.method = "POST";
+    s.idempotency = "applied (getRun found issue 'x')";
+    assert(s.note.indexOf("idempotency key applied") >= 0);
+    assert(s.note.indexOf("may have been applied") < 0);
 }
