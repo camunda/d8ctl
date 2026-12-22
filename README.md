@@ -34,6 +34,9 @@ only links libcurl); the checker runs as a tool, not a dependency.
 
 ## Usage
 
+`d8` is a short alias for `d8ctl`: the installer and the npm package put both on
+your PATH, and shell completion covers both names.
+
 ```sh
 d8ctl --help
 d8ctl cluster --help
