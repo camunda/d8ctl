@@ -1900,8 +1900,18 @@ private ModelIdempotency idempotencyOf(Spec spec, ref OpInfo op, const ref Model
     if (!m.field.length || !m.lookup.length)
         throw new SpecModelException("x-idempotency-key needs field and lookup", at);
     const(string)[] inputs = c.pathParams ~ c.requiredQuery ~ c.optionalQuery;
-    foreach (f; c.bodyFields)
-        inputs ~= f.name;
+    // Every top-level body property, including names reserved as CLI flags
+    // (`profile`, `fields`, ...): those are still supplied through `--body`.
+    if (op.hasRequestBody && !isMultipart(op.requestBodyContentTypes))
+    {
+        bool[string] seen;
+        Flat flat;
+        if (op.bodyRef.length)
+            flat = flattenSchema(spec, op.bodyRef, spec.schemas.get(op.bodyRef), seen);
+        else if (op.bodySchema !is null)
+            flat = flattenSchema(spec, null, op.bodySchema, seen);
+        inputs ~= flat.names;
+    }
     if (inputs.count(m.field) > 1)
         throw new SpecModelException("x-idempotency-key.field '" ~ m.field ~ "' is ambiguous: " ~ op.operationId
             ~ " declares it in more than one input location", at ~ "/field");
@@ -1968,10 +1978,11 @@ private ModelIdempotency idempotencyOf(Spec spec, ref OpInfo op, const ref Model
         if (kind == "multipart")
             throw new SpecModelException("x-idempotency-key lookup " ~ m.lookup ~ " must not be multipart", at ~ "/lookup");
         // The lookup runs after an ambiguous write: it must be side-effect free
-        // and callable with the key alone.
+        // and callable with the key alone. GET only: the SDK transport does
+        // not send HEAD, so a HEAD lookup could never resolve.
         const lm = l.method.toUpper;
-        if (lm != "GET" && lm != "HEAD")
-            throw new SpecModelException("x-idempotency-key lookup " ~ m.lookup ~ " must be GET or HEAD, not "
+        if (lm != "GET")
+            throw new SpecModelException("x-idempotency-key lookup " ~ m.lookup ~ " must be GET, not "
                 ~ lm, at ~ "/lookup");
         if (l.hasRequestBody)
             throw new SpecModelException("x-idempotency-key lookup " ~ m.lookup ~ " must not take a request body",
@@ -3337,7 +3348,7 @@ unittest
     assertThrown!SpecModelException(buildCatalog(spec(`{"lookup": "getRun"}`)));
     assertThrown!SpecModelException(buildCatalog(spec(`"issue"`)));
 
-    // The lookup must be GET/HEAD, take no body, and need no input the key cannot fill.
+    // The lookup must be GET, take no body, and need no input the key cannot fill.
     string withLookup(string lk)
     {
         return `{"servers": [{"url": "http://h/api"}], "paths": {"/runs/{key}": ` ~ lk ~ `,
@@ -3346,7 +3357,16 @@ unittest
               "properties": {"issue": {"type": "string"}}}}}}, "responses": {}}}}}`;
     }
     enum keyParam = `{"name": "key", "in": "path", "required": true}`;
-    buildCatalog(withLookup(`{"head": {"operationId": "getRun", "parameters": [` ~ keyParam ~ `], "responses": {}}}`));
+    buildCatalog(withLookup(`{"get": {"operationId": "getRun", "parameters": [` ~ keyParam ~ `], "responses": {}}}`));
+    // HEAD is not sent by the SDK transport: rejected.
+    assertThrown!SpecModelException(buildCatalog(withLookup(
+        `{"head": {"operationId": "getRun", "parameters": [` ~ keyParam ~ `], "responses": {}}}`)));
+    // A body property reserved as a CLI flag (`profile`) is still a valid key (sent via --body).
+    buildCatalog(`{"servers": [{"url": "http://h/api"}], "paths": {"/runs/{key}": {"get": {"operationId": "getRun",
+        "parameters": [` ~ keyParam ~ `], "responses": {}}},
+        "/runs": {"post": {"operationId": "startRun", "x-idempotency-key": {"field": "profile", "lookup": "getRun"},
+        "requestBody": {"content": {"application/json": {"schema": {"type": "object",
+          "properties": {"profile": {"type": "string"}}}}}}, "responses": {}}}}}`);
     assertThrown!SpecModelException(buildCatalog(withLookup(
         `{"delete": {"operationId": "getRun", "parameters": [` ~ keyParam ~ `], "responses": {}}}`)));
     assertThrown!SpecModelException(buildCatalog(withLookup(
