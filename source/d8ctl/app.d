@@ -436,7 +436,7 @@ private int invokeExtension(Dirs dirs, const ref Sources sources, const ref Resu
     // extension base: the write's base may have dropped (root write) or kept
     // (API write) the path the lookup needs.
     Transport lookupClient;
-    if (r.command !is null && r.command.idempotency.field.length)
+    if (r.command !is null && r.command.idempotency.fields.length)
     {
         auto lookupBase = r.command.idempotency.lookupRootServer ? originOf(fullBase) : fullBase;
         lookupClient = extensionTransport(extensionConnection(sources, profileName, r.flags.config,

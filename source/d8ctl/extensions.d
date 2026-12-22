@@ -1257,13 +1257,13 @@ version (unittest)
       }
     }`;
 
-    private string fixtureSpec()
+    private string fixtureSpec(string ver = "0.210.2")
     {
         import std.file : readText;
         import std.path : buildPath, dirName;
 
         return readText(buildPath(__FILE_FULL_PATH__.dirName.dirName.dirName,
-            "test", "fixtures", "openapi", "nano-workforce-0.210.2.json"));
+            "test", "fixtures", "openapi", "nano-workforce-" ~ ver ~ ".json"));
     }
 
     private string testDir(string tag)
@@ -1328,6 +1328,52 @@ unittest
     assert(resolveBaseUrl(`{"servers": [{"url": "{protocol}://h/{ver}", "variables":
         {"protocol": {"default": "https"}, "ver": {"default": "v9"}}}]}`, u) == "https://h/v9");
     assertThrown!ExtensionException(resolveBaseUrl(`{}`, u));
+}
+
+unittest
+{
+    // #64: the Workforce 0.333.0 spec (list and dotted x-idempotency-key
+    // fields) installs and updates; an unusable x-idempotency-key warns and
+    // leaves that operation without safe retry, and its cached copy loads.
+    auto dir = testDir("idem");
+    scope (exit)
+        cleanupDir(dir);
+    auto sources = Sources.init;
+    const u = "http://h/app/api-docs/openapi.json";
+    string[] warned;
+    extensionCommand(dir, sources, ["add", "nwf"], ["spec": u], null, fakeFetch(fixtureSpec()), null, null, null,
+        null, (string w) @safe { warned ~= w; });
+    auto out_ = extensionCommand(dir, sources, ["update", "nwf"], null, null, fakeFetch(fixtureSpec("0.333.0")),
+        null, null, null, null, (string w) @safe { warned ~= w; });
+    assert(!warned.length, warned.join("|"));
+    assert(readManifest(dir, "nwf").sha256 == sha256Hex(fixtureSpec("0.333.0")), out_);
+    string[][string] keys;
+    foreach (c; loadExtension(dir, "nwf").catalog.commands)
+        if (c.idempotency.fields.length)
+            keys[c.operationId] = c.idempotency.fields;
+    bool hasKey(string[] want)
+    {
+        foreach (k; keys.byValue)
+            if (k == want) return true;
+        return false;
+    }
+    assert(hasKey(["pr", "url"]) && hasKey(["issue", "url"]) && hasKey(["dispatch.idempotencyKey"]),
+        keys.to!string);
+    // Re-installing the same spec (update twice) is fine too.
+    extensionCommand(dir, sources, ["update", "nwf"], null, null, fakeFetch(fixtureSpec("0.333.0")));
+
+    enum bad = `{"openapi": "3.0.3", "servers": [{"url": "http://h/api"}], "paths": {
+      "/runs/{key}": {"get": {"operationId": "getRun",
+        "parameters": [{"name": "key", "in": "path", "required": true}], "responses": {}}},
+      "/runs": {"post": {"operationId": "startRun", "x-idempotency-key": {"field": [], "lookup": "getRun"},
+        "responses": {}}}}}`;
+    extensionCommand(dir, sources, ["add", "b"], ["spec": "http://h/openapi.json"], null, fakeFetch(bad), null,
+        null, null, null, (string w) @safe { warned ~= w; });
+    assert(warned.length == 1 && warned[0].indexOf("startRun") >= 0, warned.join("|"));
+    auto b = loadExtension(dir, "b");
+    assert(b.catalog.commands.length == 2);
+    foreach (c; b.catalog.commands)
+        assert(!c.idempotency.fields.length);
 }
 
 unittest

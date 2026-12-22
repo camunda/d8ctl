@@ -50,7 +50,7 @@ Command toCommand(const ref ModelCommand c)
     foreach (p; c.params)
         r.params ~= ParamField(p.name, p.location, p.kind, p.required, p.doc, p.values.dup, p.defaultValue, p.example);
     with (c.idempotency)
-        r.idempotency = IdempotencyKey(field, lookup, lookupParam, lookupMethod, lookupPath,
+        r.idempotency = IdempotencyKey(fields.dup, lookup, lookupParam, lookupMethod, lookupPath,
             lookupParamInPath, lookupKind, lookupRootServer);
     return r;
 }

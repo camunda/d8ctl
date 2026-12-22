@@ -80,7 +80,7 @@ struct Command
     BodyVariant[] variants;
     /// Typed path + query parameters (d8ctl#39), in spec order.
     ParamField[] params;
-    /// `x-idempotency-key` (d8ctl#42); `field` empty = none.
+    /// `x-idempotency-key` (d8ctl#42); `fields` empty = none.
     IdempotencyKey idempotency;
 }
 
@@ -88,7 +88,8 @@ struct Command
 /// lookup operation that says whether a request with that key was applied.
 struct IdempotencyKey
 {
-    string field;
+    /// Key selectors in preference order (d8ctl#64); dotted ones walk the body.
+    string[] fields;
     string lookup;
     string lookupParam;
     string lookupMethod;

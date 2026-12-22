@@ -125,7 +125,7 @@ string invoke(Transport client, const ref Result r, string headersJson = null, s
         // A keyed write may answer with its lookup's response after an
         // ambiguous failure, whose shape the selection was not validated
         // against: refuse the selection up front rather than vary the output.
-        if (c.idempotency.field.length)
+        if (c.idempotency.fields.length)
             throw new UsageException("--fields does not apply to " ~ c.operationId
                 ~ " (it has an x-idempotency-key, so its output may be the lookup response).");
         import d8ctl.output : validateFields;
@@ -141,7 +141,9 @@ string invoke(Transport client, const ref Result r, string headersJson = null, s
 
     // x-idempotency-key (#42): a write with a key never blindly resends after
     // an ambiguous failure; it asks the lookup operation first.
-    const keyValue = idempotencyKeyValue(c, body_, named, pathNames, pathValues);
+    // A request with none of the key's selectors gets the plain retry (#64).
+    string keyField;
+    const keyValue = idempotencyKeyValue(c, body_, named, pathNames, pathValues, keyField);
     if (keyValue.length)
     {
         // The keyed loop owns every retry: it needs the counted policy and a
@@ -149,7 +151,7 @@ string invoke(Transport client, const ref Result r, string headersJson = null, s
         if (client.config.retry.maxAttempts > 1)
             throw new UsageException("internal: " ~ c.operationId
                 ~ " has an x-idempotency-key and needs a one-attempt transport with retry state");
-        return idempotentInvoke(client, lookupClient, r, stats, path, query, body_, server, keyValue, pretty);
+        return idempotentInvoke(client, lookupClient, r, stats, path, query, body_, server, keyField, keyValue, pretty);
     }
 
     if (c.kind == "void")
@@ -291,45 +293,84 @@ T retrying(T)(Transport client, RetryStats stats, string method, scope T delegat
     }
 }
 
-/// The key value of an `x-idempotency-key` operation (#42), read only from
-/// the key's declared input location (path, then query, else body: the
-/// model rejects a name declared in more than one), so a same-named body
-/// member can never stand in for the query value actually sent. Null when the
-/// operation has no extension or the key was not given.
+/// The key value of an `x-idempotency-key` operation (#42), from the first
+/// of its selectors present in the request (#64), each read only from its
+/// declared input location (path, then query, else body: the model rejects a
+/// name declared in more than one), so a same-named body member can never
+/// stand in for the query value actually sent. A dotted selector walks
+/// nested body objects. `field` is the selector used. Null when the
+/// operation has no extension or none of its selectors was given.
+string idempotencyKeyValue(const Command* c, JSONValue body_, const string[string] named,
+    const string[] pathNames, const string[] pathValues, out string field)
+{
+    foreach (f; c.idempotency.fields)
+    {
+        bool present;
+        auto v = selectorValue(c, f, body_, named, pathNames, pathValues, present);
+        if (!present)
+            continue;
+        // A supplied but empty key would read as "no key" and allow a blind
+        // resend after an ambiguous failure: reject it in every location.
+        if (!v.length)
+            throw new UsageException("the idempotency key '" ~ f ~ "' of " ~ c.operationId
+                ~ " must not be empty.");
+        field = f;
+        return v;
+    }
+    return null;
+}
+
+/// ditto
 string idempotencyKeyValue(const Command* c, JSONValue body_, const string[string] named,
     const string[] pathNames, const string[] pathValues)
 {
-    const field = c.idempotency.field;
-    if (!field.length)
-        return null;
-    // A supplied but empty key would read as "no key" and allow a blind
-    // resend after an ambiguous failure: reject it in every location.
-    string supplied(string v)
+    string field;
+    return idempotencyKeyValue(c, body_, named, pathNames, pathValues, field);
+}
+
+/// The value of one key selector; `present` false when it is not supplied.
+private string selectorValue(const Command* c, string f, JSONValue body_, const string[string] named,
+    const string[] pathNames, const string[] pathValues, out bool present)
+{
+    import std.array : split;
+    import std.string : indexOf;
+
+    if (f.indexOf('.') < 0)
     {
-        if (!v.length)
-            throw new UsageException("the idempotency key '" ~ field ~ "' of " ~ c.operationId
-                ~ " must not be empty.");
-        return v;
-    }
-    if (isPathParam(c, field))
-    {
-        foreach (i, p; pathNames)
-            if (p == field) return supplied(pathValues[i]);
-        return null;
-    }
-    if (isQueryFlag(c, field))
-    {
-        if (auto v = field in named) return supplied(*v);
-        return null;
-    }
-    if (body_.type == JSONType.object)
-        if (auto v = field in body_.objectNoRef)
+        if (isPathParam(c, f))
         {
-            if (v.type == JSONType.string) return supplied(v.str);
-            if (v.type == JSONType.null_) return supplied(null);
-            return v.toString;
+            foreach (i, p; pathNames)
+                if (p == f)
+                {
+                    present = true;
+                    return pathValues[i];
+                }
+            return null;
         }
-    return null;
+        if (isQueryFlag(c, f))
+        {
+            if (auto v = f in named)
+            {
+                present = true;
+                return *v;
+            }
+            return null;
+        }
+    }
+    JSONValue cur = body_;
+    foreach (seg; f.split("."))
+    {
+        if (cur.type != JSONType.object)
+            return null;
+        auto next = seg in cur.objectNoRef;
+        if (next is null)
+            return null;
+        cur = *next;
+    }
+    present = true;
+    if (cur.type == JSONType.string) return cur.str;
+    if (cur.type == JSONType.null_) return null;
+    return cur.toString;
 }
 
 /// Whether a network failure message says the request was never sent
@@ -372,7 +413,7 @@ enum LookupOutcome { applied, notApplied, unknown }
 /// applied` retries the write once. A failing lookup rethrows the original
 /// error with the state reported unknown.
 private string idempotentInvoke(Transport client, Transport lookupClient, const ref Result r, RetryStats stats, string path,
-    string[string] query, JSONValue body_, ServerBase server, string key, bool pretty)
+    string[string] query, JSONValue body_, ServerBase server, string field, string key, bool pretty)
 {
     import d8ctl.output : formatJson, selectFields;
 
@@ -393,7 +434,7 @@ private string idempotentInvoke(Transport client, Transport lookupClient, const 
     stats.method = c.method;
     auto lc = lookupClient is null ? client : lookupClient;
     return idempotentLoop(&send, (out string found) => lookupKey(lc, lookupClient !is null, c, key, pretty, found),
-        client.clock, stats, c.idempotency.lookup, c.idempotency.field, key);
+        client.clock, stats, c.idempotency.lookup, field, key);
 }
 
 /// The retry/lookup loop of `idempotentInvoke`, over `send` and `lookup` so
@@ -961,7 +1002,7 @@ unittest
     import std.string : indexOf;
 
     auto c = new Command;
-    c.idempotency.field = "issue";
+    c.idempotency.fields = ["issue"];
     auto body_ = parseJSON(`{"issue": "o/r#1", "n": 2}`);
     assert(idempotencyKeyValue(c, body_, null, null, null) == "o/r#1");
     // A query key reads only the query value, never a same-named body member.
@@ -975,10 +1016,10 @@ unittest
     assert(idempotencyKeyValue(c, body_, null, ["issue"], ["p"]) == "p");
     assert(idempotencyKeyValue(c, JSONValue(null), null, null, null) is null);
     c.pathParams = null;
-    c.idempotency.field = "n";
+    c.idempotency.fields = ["n"];
     assert(idempotencyKeyValue(c, body_, null, null, null) == "2");
     // A supplied empty key is rejected in every location, never read as absent.
-    c.idempotency.field = "issue";
+    c.idempotency.fields = ["issue"];
     assertThrown!UsageException(idempotencyKeyValue(c, parseJSON(`{"issue": ""}`), null, null, null));
     assertThrown!UsageException(idempotencyKeyValue(c, parseJSON(`{"issue": null}`), null, null, null));
     c.optionalQuery = ["issue"];
@@ -987,8 +1028,28 @@ unittest
     c.pathParams = ["issue"];
     assertThrown!UsageException(idempotencyKeyValue(c, JSONValue(null), null, ["issue"], [""]));
     c.pathParams = null;
-    c.idempotency.field = null;
+    c.idempotency.fields = null;
     assert(idempotencyKeyValue(c, body_, null, null, null) is null);
+
+    // #64: a list uses the first selector present; a dotted one walks the
+    // body; a request with none of them has no key (plain retry).
+    string used;
+    c.idempotency.fields = ["pr", "url"];
+    assert(idempotencyKeyValue(c, parseJSON(`{"url": "u", "x": 1}`), null, null, null, used) == "u" && used == "url");
+    assert(idempotencyKeyValue(c, parseJSON(`{"url": "u", "pr": "o/r#2"}`), null, null, null, used) == "o/r#2"
+        && used == "pr");
+    used = null;
+    assert(idempotencyKeyValue(c, parseJSON(`{"x": 1}`), null, null, null, used) is null && !used.length);
+    assertThrown!UsageException(idempotencyKeyValue(c, parseJSON(`{"pr": "", "url": "u"}`), null, null, null));
+    c.idempotency.fields = ["dispatch.idempotencyKey"];
+    assert(idempotencyKeyValue(c, parseJSON(`{"dispatch": {"idempotencyKey": "k1"}}`), null, null, null, used)
+        == "k1" && used == "dispatch.idempotencyKey");
+    assert(idempotencyKeyValue(c, parseJSON(`{"dispatch": {}}`), null, null, null) is null);
+    assert(idempotencyKeyValue(c, parseJSON(`{"dispatch": "s"}`), null, null, null) is null);
+    assert(idempotencyKeyValue(c, parseJSON(`{"dispatch": {"idempotencyKey": 7}}`), null, null, null) == "7");
+    assertThrown!UsageException(idempotencyKeyValue(c, parseJSON(`{"dispatch": {"idempotencyKey": null}}`),
+        null, null, null));
+    c.idempotency.fields = null;
 
     assert(isNotSentNetworkError("network error: Couldn't connect to server"));
     assert(isNotSentNetworkError("network error: SSL connect error"));

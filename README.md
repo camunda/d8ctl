@@ -208,6 +208,26 @@ x-idempotency-key:
   lookupParam: key   # its parameter; optional when it has one path parameter
 ```
 
+`field` can also be a list, when the body has alternative shapes, and a
+selector can be a dotted path into a nested body field:
+
+```yaml
+x-idempotency-key:
+  field: [pr, url]   # the first one present in the request is the key
+  lookup: getRun
+  lookupParam: key
+---
+x-idempotency-key:
+  field: dispatch.idempotencyKey   # body.dispatch.idempotencyKey
+  lookup: getRun
+  lookupParam: key
+```
+
+A request that carries none of the selectors gets the plain retry and its
+"may have been applied" note. An unusable `x-idempotency-key` in an extension
+spec does not block the extension: `add`/`update` warn, and that operation
+loads without safe retry. (The built-in `cluster` catalog stays strict.)
+
 Failures that provably did not apply (connect/TLS, 429, 503) are retried as
 usual. After an ambiguous failure (500, 502, 504, or a network error after
 the request may have been sent) d8ctl does not resend blindly: it calls the
