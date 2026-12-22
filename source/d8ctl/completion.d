@@ -41,7 +41,7 @@ private immutable Cand[] globalFlags = [
     Cand("--dry-run", "Print the request instead of sending it"),
     Cand("--pretty", "Pretty-print the response JSON"),
     Cand("--compact", "Compact response JSON"),
-    Cand("--output=", "Error format on stderr: json|text"),
+    Cand("--output=", "json|text error format, or table output"),
     Cand("--order=", "Help lists by resource or verb"),
     Cand("--operator", "Reveal operator-only extension operations"),
     Cand("--profile=", "Profile for this command"),
@@ -409,10 +409,28 @@ private Cand[] flagsFor(string[] prev, string[] pos, Dirs dirs)
             out_ ~= Cand("--body=", "The JSON body (merged with field flags)");
         if (c.responseTarget.length)
             out_ ~= Cand("--fields=", "Select response fields: a,b.c");
+        if (c.kind == "json" || c.kind == "text")
+        {
+            import d8ctl.dispatch : declaresInput;
+
+            // A named request input owns its flag (#44); path parameters are
+            // positional and own none. Its own candidate is listed above.
+            if (!declaresInput(c, "columns"))
+                out_ ~= Cand("--columns=", "Table columns for --output=table: a,b.c");
+            if (!declaresInput(c, "table-columns"))
+                out_ ~= Cand("--table-columns=", "Table columns for --output=table: a,b.c");
+        }
     }
     out_ ~= globalFlags.dup;
     out_ ~= configSwitches();
     return out_;
+}
+
+private bool declaresInputOf(const(Command)* c, string name)
+{
+    import d8ctl.dispatch : declaresInput;
+
+    return declaresInput(c, name);
 }
 
 /// Completion description of a query flag: its kind and documentation.
@@ -444,7 +462,7 @@ private Cand[] flagValues(string name, string[] prev, Dirs dirs, bool spaceForm)
     case "profile":
         return profileNames(dirs);
     case "output":
-        return [Cand("json", ""), Cand("text", "")];
+        return [Cand("json", ""), Cand("text", ""), Cand("table", "Aligned table on stdout")];
     case "order":
         return [Cand("resource", ""), Cand("verb", "")];
     case "shell":
@@ -457,8 +475,12 @@ private Cand[] flagValues(string name, string[] prev, Dirs dirs, bool spaceForm)
     auto c = commandOf(prev, dirs);
     if (c is null)
         return null;
+    // Comma lists: left to the user (see `--help`) — unless a request input
+    // owns the name (#44): then its values complete below.
     if (name == "fields")
-        return null; // comma lists: left to the user (see `--help`)
+        return null;
+    if ((name == "columns" || name == "table-columns") && !declaresInputOf(c, name))
+        return null;
     foreach (ref p; c.params)
         if (p.name == name && p.location == "query")
         {
@@ -749,8 +771,8 @@ unittest
     // Verb-first order finds the same command.
     assert(values(complete(["cluster", "activate", "jobs", "--ty"], d)) == ["--type="]);
     // Global values.
-    assert(values(complete(["--output="], d)) == ["--output=json", "--output=text"]);
-    assert(values(complete(["--output", "t"], d)) == ["text"]);
+    assert(values(complete(["--output="], d)) == ["--output=json", "--output=text", "--output=table"]);
+    assert(values(complete(["--output", "t"], d)) == ["text", "table"]);
     assert(values(complete(["completion", ""], d)).canFind("zsh"));
     assert(values(complete(["completion", "install", "--shell="], d)).canFind("--shell=fish"));
 }

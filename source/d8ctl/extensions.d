@@ -1345,7 +1345,10 @@ unittest
         null, (string w) @safe { warned ~= w; });
     auto out_ = extensionCommand(dir, sources, ["update", "nwf"], null, null, fakeFetch(fixtureSpec("0.333.0")),
         null, null, null, null, (string w) @safe { warned ~= w; });
-    assert(!warned.length, warned.join("|"));
+    // The 0.333.0 spec's listUnmanagedPrs table hint does not resolve against
+    // its response (#44): dropped as a display hint, never an idempotency warning.
+    assert(warned == ["extension 'nwf': dropped malformed x-cli display hint 'table' (listUnmanagedPrs);"
+        ~ " the commands still work"], warned.join("|"));
     assert(readManifest(dir, "nwf").sha256 == sha256Hex(fixtureSpec("0.333.0")), out_);
     string[][string] keys;
     foreach (c; loadExtension(dir, "nwf").catalog.commands)
@@ -1369,6 +1372,7 @@ unittest
         "responses": {}}}}}`;
     extensionCommand(dir, sources, ["add", "b"], ["spec": "http://h/openapi.json"], null, fakeFetch(bad), null,
         null, null, null, (string w) @safe { warned ~= w; });
+    warned = warned[1 .. $];
     assert(warned.length == 1 && warned[0].indexOf("startRun") >= 0, warned.join("|"));
     auto b = loadExtension(dir, "b");
     assert(b.catalog.commands.length == 2);

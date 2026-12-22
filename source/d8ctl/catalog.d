@@ -49,6 +49,12 @@ Command toCommand(const ref ModelCommand c)
         r.variants ~= BodyVariant(v.name, v.required.dup);
     foreach (p; c.params)
         r.params ~= ParamField(p.name, p.location, p.kind, p.required, p.doc, p.values.dup, p.defaultValue, p.example);
+    r.tableColumns = c.tableColumns.dup;
+    r.tableHeaders = c.tableHeaders.dup;
+    foreach (f; c.tableFields)
+        r.tableFields ~= toResponseField(f);
+    r.nonJsonResponse = c.nonJsonResponse;
+    r.tableSelection = c.tableSelection;
     with (c.idempotency)
         r.idempotency = IdempotencyKey(fields.dup, lookup, lookupParam, lookupMethod, lookupPath,
             lookupParamInPath, lookupKind, lookupRootServer, nested.dup);

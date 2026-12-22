@@ -170,6 +170,33 @@ bool isTerminal(ref File f) @trusted
     }
 }
 
+/// The width of the terminal `f` is attached to, in columns; 0 when `f` is
+/// not a terminal or the width is unknown (`--output=table`, #44).
+/// `@trusted`: queries the descriptor / console handle into a local struct
+/// (`TIOCGWINSZ` on POSIX, `GetConsoleScreenBufferInfo` on Windows); nothing
+/// is written through or retained.
+size_t terminalColumns(ref File f) @trusted
+{
+    if (!isTerminal(f)) return 0;
+    version (Windows)
+    {
+        import core.sys.windows.wincon : CONSOLE_SCREEN_BUFFER_INFO, GetConsoleScreenBufferInfo;
+
+        CONSOLE_SCREEN_BUFFER_INFO info;
+        if (!GetConsoleScreenBufferInfo(f.windowsHandle, &info)) return 0;
+        const w = info.srWindow.Right - info.srWindow.Left + 1;
+        return w > 0 ? cast(size_t) w : 0;
+    }
+    else
+    {
+        import core.sys.posix.sys.ioctl : TIOCGWINSZ, ioctl, winsize;
+
+        winsize ws;
+        if (ioctl(f.fileno, TIOCGWINSZ, &ws) != 0) return 0;
+        return ws.ws_col;
+    }
+}
+
 unittest
 {
     import std.file : deleteme, remove;
@@ -178,6 +205,7 @@ unittest
     auto f = File(path, "w");
     scope (exit) { f.close(); remove(path); }
     assert(!isTerminal(f), "a regular file is not a terminal");
+    assert(terminalColumns(f) == 0, "a regular file has no width");
 }
 
 /// End the process with `status` once C stdio is flushed, without druntime's

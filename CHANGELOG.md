@@ -1,3 +1,10 @@
+# [0.18.0](https://github.com/camunda/d8ctl/compare/v0.17.1...v0.18.0) (2026-12-22)
+
+
+### Features
+
+* **output:** --output table, columns from an x-cli spec hint ([#56](https://github.com/camunda/d8ctl/issues/56)) ([a17cd6a](https://github.com/camunda/d8ctl/commit/a17cd6ab1979aebc3004099a62904274c1dcf5d8)), closes [#44](https://github.com/camunda/d8ctl/issues/44)
+
 ## [0.17.1](https://github.com/camunda/d8ctl/compare/v0.17.0...v0.17.1) (2026-12-22)
 
 

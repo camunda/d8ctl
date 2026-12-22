@@ -32,12 +32,16 @@ if [ ! -s "$dir/port" ]; then
 fi
 url="http://127.0.0.1:$(cat "$dir/port")"
 mkdir -p "$dir/home" "$dir/d8ctl" "$dir/c8ctl" "$dir/modeler"
+# NO_PROXY keeps loopback off any proxy. On Windows the SDK uses WinHTTP, which
+# fails with "cannot bypass the proxy" when NO_PROXY is set, so leave it unset there.
+proxy_env=(NO_PROXY=127.0.0.1 no_proxy=127.0.0.1)
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) proxy_env=() ;; esac
 
 status=0
 d8() { # args... → d8ctl in an isolated config; output in $dir/out, $dir/err; exit code in $status
   status=0
   env -u CAMUNDA_DEFAULT_HEADERS -u CAMUNDA_REST_ADDRESS -u CAMUNDA_BASE_URL -u D8CTL_PROFILE \
-    CAMUNDA_AUTH_STRATEGY=NONE NO_PROXY=127.0.0.1 no_proxy=127.0.0.1 \
+    CAMUNDA_AUTH_STRATEGY=NONE ${proxy_env[@]+"${proxy_env[@]}"} \
     CAMUNDA_SDK_HTTP_RETRY_BASE_DELAY_MS=10 CAMUNDA_SDK_HTTP_RETRY_MAX_DELAY_MS=20 \
     HOME="$dir/home" USERPROFILE="$dir/home" APPDATA="$dir/home" XDG_CONFIG_HOME="$dir/home" \
     D8CTL_CONFIG_DIR="$dir/d8ctl" C8CTL_DATA_DIR="$dir/c8ctl" C8CTL_MODELER_DIR="$dir/modeler" \
@@ -75,6 +79,13 @@ expect "not applied: exit 0" "$status" 0
 expect "not applied: two POSTs" "$(count 'POST /api/runs')" 2
 has "not applied: write response on stdout" "$dir/out" '"started"'
 has "not applied: reported on stderr" "$dir/err" "not applied"
+
+# 2b. --output=table on a keyed write is refused before anything is sent.
+reset
+d8 idem run start --issue=o/r#3 --output=table
+[ "$status" != 0 ] && echo "ok   table: refused" || { echo "FAIL table: exit 0"; fail=1; }
+expect "table: nothing sent" "$(count 'POST /api/runs')" 0
+has "table: reason" "$dir/err" "x-idempotency-key"
 
 # 3. No extension: today's behaviour (retries, then "may have been applied").
 reset

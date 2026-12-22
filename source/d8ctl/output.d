@@ -225,7 +225,8 @@ private const(ResponseField)* matchHead(const(ResponseField)[] fields, string se
             continue;
         if (sel == n)
             best = &fields[i];
-        else if (sel.length > n.length && sel.startsWith(n) && sel[n.length] == '.')
+        // A trailing dot (`host.`) is no path step: only `host` itself matches.
+        else if (sel.length > n.length + 1 && sel.startsWith(n) && sel[n.length] == '.')
             best = &fields[i];
     }
     if (best !is null)
@@ -808,4 +809,682 @@ unittest
     assert(errorText(f) == "d8ctl: network error: SSL connect error (after 6 attempts over 8.1 s)");
     auto once = Failure(ErrorKind.network, "x");
     assert(("attempts" in parseJSON(errorJson(once))["error"].objectNoRef) is null);
+}
+
+// ---- --output=table (#44) ----
+
+/// Columns shown when neither `--columns` nor `x-cli.table` names them.
+enum defaultTableColumns = 6;
+
+/// The item fields of the rows `--output=table` renders: the array's items
+/// (`array`), the selected array property's items (`items`), the object
+/// itself (`object`), or the envelope's arrays (`multi`, one row; each array
+/// is a whole cell). Empty when the schema does not describe them; then
+/// `--columns` is not validated and any dotted path is accepted.
+private const(ResponseField)[] tableItemFields(const(Command)* c)
+{
+    if (c is null || c.tableSelection.length)
+        return null;
+    // No --fields target: tableFields holds a scalar array's `value` row.
+    if (c.responseTarget == "multi" || !c.responseTarget.length)
+        return c.tableFields;
+    if (c.responseTarget == "array" || c.responseTarget == "object")
+        return c.responseFields;
+    if (c.responseTarget == "items")
+        if (auto f = findResponseField(c, c.selection))
+            return f.children;
+    return null;
+}
+
+private bool isScalarKind(string kind)
+{
+    return kind == "string" || kind == "integer" || kind == "number" || kind == "boolean";
+}
+
+/// The rows of `payload`. With a response schema the rows follow it exactly
+/// (the same target `validateColumns` checks against): a top-level array, the
+/// selected array property, or the response as one row. Without one: a
+/// top-level array, an `items` array of objects, the only array of objects
+/// of an envelope, or else the response itself as a single row.
+JSONValue[] tableRows(const JSONValue payload, const(Command)* c)
+{
+    const target = c is null ? "" : c.responseTarget;
+    if (payload.type == JSONType.array)
+        return payload.arrayNoRef.dup;
+    if (payload.type != JSONType.object)
+        return [payload];
+    const obj = payload.objectNoRef;
+    if (c !is null && c.tableSelection.length)
+    {
+        if (auto p = c.tableSelection in obj)
+            if (p.type == JSONType.array)
+                return p.arrayNoRef.dup;
+        return null;
+    }
+    if (target == "items")
+    {
+        if (auto p = c.selection in obj)
+            if (p.type == JSONType.array)
+                return p.arrayNoRef.dup;
+        return null;
+    }
+    if (target.length)
+        return [payload];
+    // Every element an object: a mixed array is a value, not rows.
+    static bool objectArray(const JSONValue v)
+    {
+        if (v.type != JSONType.array || !v.arrayNoRef.length)
+            return false;
+        foreach (e; v.arrayNoRef)
+            if (e.type != JSONType.object)
+                return false;
+        return true;
+    }
+
+    if (auto p = "items" in obj)
+    {
+        // An explicit empty `items` page is zero rows, not one envelope row.
+        if (p.type == JSONType.array && !p.arrayNoRef.length)
+            return null;
+        if (objectArray(*p))
+            return p.arrayNoRef.dup;
+    }
+    const(JSONValue)[] only;
+    size_t arrays;
+    foreach (_, v; obj)
+        if (objectArray(v))
+        {
+            arrays++;
+            only = v.arrayNoRef;
+        }
+    if (arrays == 1)
+        return only.dup;
+    return [payload];
+}
+
+/// The default columns: the spec's `x-cli.table.columns`, else the first
+/// `defaultTableColumns` scalar item fields of the schema, else the first
+/// row's scalar keys, else (nested-only rows) its keys as compact JSON cells.
+string[] tableColumns(const(Command)* c, const JSONValue[] rows)
+{
+    if (c !is null && c.tableColumns.length)
+        return c.tableColumns.dup;
+    string[] cols;
+    foreach (f; tableItemFields(c))
+        if (isScalarKind(f.kind) && cols.length < defaultTableColumns)
+            cols ~= f.name;
+    if (cols.length)
+        return cols;
+    if (rows.length && rows[0].type == JSONType.object)
+    {
+        import std.algorithm.sorting : sort;
+
+        auto keys = rows[0].objectNoRef.keys;
+        sort(keys);
+        foreach (k; keys)
+        {
+            const t = rows[0].objectNoRef[k].type;
+            if (t != JSONType.object && t != JSONType.array && cols.length < defaultTableColumns)
+                cols ~= k;
+        }
+        if (!cols.length)
+            foreach (k; keys)
+                if (cols.length < defaultTableColumns)
+                    cols ~= k;
+    }
+    if (!cols.length)
+        cols = ["value"];
+    return cols;
+}
+
+/// The paths `--columns` accepts: every declared field, without descending
+/// into arrays (an array is one compact-JSON cell).
+private void collectColumnPaths(const(ResponseField)[] fields, string prefix, ref string[] out_)
+{
+    foreach (f; fields)
+    {
+        out_ ~= prefix ~ f.name;
+        if (f.kind != "array")
+            collectColumnPaths(f.children, prefix ~ f.name ~ ".", out_);
+    }
+}
+
+/// Validate `--columns` against the item schema, when the schema has one
+/// (#44): a typo, or a path through an array (the renderer only follows
+/// object properties), is a usage error, not a silently empty column.
+void validateColumns(const(Command)* c, const string[] columns)
+{
+    import std.array : join;
+
+    auto fields = tableItemFields(c);
+    if (!fields.length)
+        return;
+    foreach (sel; columns)
+    {
+        string rest = sel;
+        const(ResponseField)[] sub = fields;
+        bool ok = true;
+        while (ok && rest.length)
+        {
+            string next;
+            auto g = matchHead(sub, rest, next);
+            ok = g !is null && (g.kind != "array" || !next.length);
+            if (ok) sub = g.children;
+            rest = next;
+        }
+        if (!ok)
+        {
+            string[] valid;
+            collectColumnPaths(fields, null, valid);
+            throw new FieldsException("unknown column '" ~ sel ~ "'. Valid --columns for "
+                ~ c.operationId ~ ": " ~ valid.join(", "));
+        }
+    }
+}
+
+/// The value at dotted `path` of `row`, as cell text: strings bare, null and
+/// missing empty, objects and arrays as compact JSON. Declared property names
+/// containing dots win over nesting.
+string tableCell(const JSONValue row, string path)
+{
+    // The synthetic `value` column names a scalar row itself, at the root only.
+    if (path == "value" && row.type != JSONType.object)
+        return cellText(row);
+    return cellAt(row, path);
+}
+
+/// The declared key path `sel` names in `fields` (the same longest-name
+/// match `validateColumns` uses), or null when the schema does not declare
+/// it. Rendering follows these keys exactly, so a declared literal
+/// `spec.name` that is absent is an empty cell, not the nested `spec.name`.
+private string[] resolveColumn(const(ResponseField)[] fields, string sel)
+{
+    string[] keys;
+    string rest = sel;
+    auto sub = fields;
+    while (rest.length)
+    {
+        string next;
+        auto g = matchHead(sub, rest, next);
+        if (g is null || (g.kind == "array" && next.length))
+            return null;
+        keys ~= g.name;
+        sub = g.children;
+        rest = next;
+    }
+    return keys;
+}
+
+private string cellAtKeys(const JSONValue row, const string[] keys)
+{
+    const(JSONValue)* v = &row;
+    foreach (k; keys)
+    {
+        if (v.type != JSONType.object)
+            return "";
+        v = k in v.objectNoRef;
+        if (v is null)
+            return "";
+    }
+    return cellText(*v);
+}
+
+private string cellAt(const JSONValue row, string path)
+{
+    if (row.type != JSONType.object)
+        return "";
+    if (auto p = path in row.objectNoRef)
+        return cellText(*p);
+    // Longest declared prefix first.
+    for (ptrdiff_t dot = path.length - 1; dot > 0; dot--)
+    {
+        if (path[dot] != '.')
+            continue;
+        if (auto p = path[0 .. dot] in row.objectNoRef)
+            return cellAt(*p, path[dot + 1 .. $]);
+    }
+    return "";
+}
+
+private string cellText(const JSONValue v)
+{
+    if (v.type == JSONType.null_)
+        return "";
+    return singleLine(v.type == JSONType.string ? v.str : formatJson(v, false));
+}
+
+/// One line of terminal-safe text: C0/C1 control characters (newlines,
+/// escapes) become spaces. Cells and headers both go through it.
+private string singleLine(string s)
+{
+    import std.array : appender;
+
+    auto o = appender!string;
+    foreach (dchar ch; s)
+        o.put(ch < 0x20 || (ch >= 0x7f && ch < 0xa0) ? ' ' : ch);
+    return o[];
+}
+
+/// Terminal columns of one code point that starts a grapheme: 2 for East
+/// Asian wide/fullwidth and emoji, 0 for marks and zero-width format
+/// characters, else 1.
+private size_t codePointWidth(dchar ch)
+{
+    import std.uni : isMark;
+
+    if (isMark(ch) || ch == 0x200b || ch == 0x200c || ch == 0x200d || ch == 0x2060 || ch == 0xfeff)
+        return 0;
+    static immutable uint[2][] wide = [
+        [0x1100, 0x115f], [0x231a, 0x231b], [0x2329, 0x232a], [0x23e9, 0x23ec], [0x23f0, 0x23f0],
+        [0x23f3, 0x23f3], [0x25fd, 0x25fe], [0x2614, 0x2615], [0x2648, 0x2653], [0x267f, 0x267f],
+        [0x2693, 0x2693], [0x26a1, 0x26a1], [0x26aa, 0x26ab], [0x26bd, 0x26be], [0x26c4, 0x26c5],
+        [0x26ce, 0x26ce], [0x26d4, 0x26d4], [0x26ea, 0x26ea], [0x26f2, 0x26f3], [0x26f5, 0x26f5],
+        [0x26fa, 0x26fa], [0x26fd, 0x26fd], [0x2705, 0x2705], [0x270a, 0x270b], [0x2728, 0x2728],
+        [0x274c, 0x274c], [0x274e, 0x274e], [0x2753, 0x2755], [0x2757, 0x2757], [0x2795, 0x2797],
+        [0x27b0, 0x27b0], [0x27bf, 0x27bf], [0x2b1b, 0x2b1c], [0x2b50, 0x2b50], [0x2b55, 0x2b55],
+        [0x2e80, 0x303e], [0x3041, 0x33ff], [0x3400, 0x4dbf], [0x4e00, 0x9fff], [0xa000, 0xa4cf],
+        [0xa960, 0xa97f], [0xac00, 0xd7a3], [0xf900, 0xfaff], [0xfe10, 0xfe19], [0xfe30, 0xfe6f],
+        [0xff00, 0xff60], [0xffe0, 0xffe6], [0x16fe0, 0x18cff], [0x1b000, 0x1b2ff], [0x1f004, 0x1f004],
+        [0x1f0cf, 0x1f0cf], [0x1f18e, 0x1f18e], [0x1f191, 0x1f19a], [0x1f200, 0x1f2ff],
+        [0x1f300, 0x1f64f], [0x1f680, 0x1f6ff], [0x1f7e0, 0x1f7eb], [0x1f900, 0x1f9ff],
+        [0x1fa70, 0x1faff], [0x20000, 0x3fffd]];
+    foreach (r; wide)
+        if (ch >= r[0] && ch <= r[1])
+            return 2;
+    return 1;
+}
+
+/// Terminal columns of one grapheme cluster: its first code point's width,
+/// or 2 when an emoji presentation selector (U+FE0F) follows.
+private size_t graphemeWidth(string g)
+{
+    import std.utf : decode;
+
+    size_t i;
+    const first = decode(g, i);
+    auto w = codePointWidth(first);
+    // A regional-indicator pair is one flag, two columns; a lone one is one.
+    const flag = first >= 0x1f1e6 && first <= 0x1f1ff;
+    while (i < g.length)
+    {
+        const ch = decode(g, i);
+        if (w == 1 && (ch == 0xfe0f || (flag && ch >= 0x1f1e6 && ch <= 0x1f1ff)))
+            w = 2;
+    }
+    return w;
+}
+
+/// Terminal display width of `s` (grapheme clusters, wide characters).
+private size_t displayWidth(string s)
+{
+    import std.uni : graphemeStride;
+
+    size_t w, i;
+    while (i < s.length)
+    {
+        const n = graphemeStride(s, i);
+        w += graphemeWidth(s[i .. i + n]);
+        i += n;
+    }
+    return w;
+}
+
+/// Cut `s` to at most `width` terminal columns, ending in `…` when cut; never
+/// splits a grapheme cluster (combining sequence, emoji).
+private string clip(string s, size_t width)
+{
+    import std.uni : graphemeStride;
+
+    if (displayWidth(s) <= width)
+        return s;
+    if (width == 0)
+        return "";
+    size_t w, i;
+    while (i < s.length)
+    {
+        const n = graphemeStride(s, i);
+        const gw = graphemeWidth(s[i .. i + n]);
+        if (w + gw > width - 1)
+            break;
+        w += gw;
+        i += n;
+    }
+    return s[0 .. i] ~ "…";
+}
+
+/// Render `payload` as an aligned table (#44): one header line, one line per
+/// row, columns separated by two spaces. `columns` overrides the default
+/// columns; `width` > 0 truncates each line to it (0: no limit, e.g. a pipe).
+string renderTable(const JSONValue payload, const(Command)* c, const string[] columns, size_t width)
+{
+    import std.algorithm.comparison : max;
+    import std.array : appender;
+    import std.string : stripRight, toUpper;
+
+    auto rows = tableRows(payload, c);
+    string[] cols = columns.length ? columns.dup : tableColumns(c, rows);
+    // With a width limit, nothing past it can show: clipping every cell and
+    // header up front bounds column widths and padding by the terminal.
+    string fit(string s)
+    {
+        return width ? clip(s, width) : s;
+    }
+
+    string[] heads;
+    foreach (i, col; cols)
+    {
+        string h;
+        if (!columns.length && c !is null && i < c.tableHeaders.length)
+            h = c.tableHeaders[i];
+        heads ~= fit(singleLine(h.length ? h : col.toUpper));
+    }
+    // Resolve each column against the row schema once; payload lookup only
+    // for columns the schema does not declare.
+    auto schemaFields = tableItemFields(c);
+    string[][] keys;
+    foreach (col; cols)
+        keys ~= schemaFields.length ? resolveColumn(schemaFields, col) : null;
+    string[][] cells;
+    foreach (row; rows)
+    {
+        string[] line;
+        foreach (i, col; cols)
+            line ~= fit(keys[i] !is null && row.type == JSONType.object
+                ? cellAtKeys(row, keys[i]) : tableCell(row, col));
+        cells ~= line;
+    }
+    auto w = new size_t[cols.length];
+    foreach (i, h; heads)
+        w[i] = displayWidth(h);
+    foreach (line; cells)
+        foreach (i, s; line)
+            w[i] = max(w[i], displayWidth(s));
+
+    auto o = appender!string;
+    void emit(const string[] line)
+    {
+        auto l = appender!string;
+        foreach (i, s; line)
+        {
+            l.put(s);
+            if (i + 1 < line.length)
+                foreach (_; 0 .. w[i] - displayWidth(s) + 2)
+                    l.put(' ');
+        }
+        auto text = l[].stripRight;
+        o.put(width ? clip(text, width) : text);
+        o.put('\n');
+    }
+    emit(heads);
+    foreach (line; cells)
+        emit(line);
+    return o[];
+}
+
+unittest
+{
+    import d8ctl.specmodel : buildCatalog;
+    import d8ctl.catalog : toCommand;
+
+    auto cat = buildCatalog(`{"paths": {
+      "/s": {"post": {"operationId": "searchThings",
+        "responses": {"200": {"description": "ok", "content": {"application/json":
+          {"schema": {"type": "object", "properties": {
+            "page": {"type": "object", "properties": {"totalItems": {"type": "integer"}}},
+            "items": {"type": "array", "items": {"type": "object", "properties": {
+              "key": {"type": "string"}, "tags": {"type": "array", "items": {"type": "string"}},
+              "state": {"type": "string"},
+              "spec": {"type": "object", "properties": {"name": {"type": "string"}}}}}}}}}}}}}},
+      "/h": {"get": {"operationId": "listHinted",
+        "x-cli": {"table": {"columns": ["spec.name", {"path": "key", "header": "ID"}]}},
+        "responses": {"200": {"description": "ok", "content": {"application/json":
+          {"schema": {"type": "array", "items": {"type": "object", "properties": {
+            "key": {"type": "string"},
+            "spec": {"type": "object", "properties": {"name": {"type": "string"}}}}}}}}}}}}}}`, null, "x");
+    auto s = new Command;
+    *s = toCommand(cat.commands[0]);
+    auto h = new Command;
+    *h = toCommand(cat.commands[1]);
+    assert(h.tableColumns == ["spec.name", "key"] && h.tableHeaders == ["", "ID"]);
+
+    // items envelope; default = first scalar item fields (schema order).
+    auto env = parseJSON(`{"page":{"totalItems":2},"items":[
+        {"key":"1","state":"ACTIVE","spec":{"name":"a"}},
+        {"key":"22","state":null,"spec":{"name":"line\nbreak"}}]}`);
+    assert(renderTable(env, s, null, 0) == "KEY  STATE\n1    ACTIVE\n22\n", renderTable(env, s, null, 0));
+    // --columns: dotted paths, missing cells empty, nested values sanitized.
+    assert(renderTable(env, s, ["spec.name", "key"], 0)
+        == "SPEC.NAME   KEY\na           1\nline break  22\n", renderTable(env, s, ["spec.name", "key"], 0));
+    // Truncated to the terminal width.
+    assert(renderTable(env, s, ["spec.name", "key"], 6) == "SPEC.…\na    …\nline …\n",
+        renderTable(env, s, ["spec.name", "key"], 6));
+
+    // x-cli.table hint on a top-level array, with a header override.
+    auto arr = parseJSON(`[{"key":"k1","spec":{"name":"n1"}}]`);
+    assert(renderTable(arr, h, null, 0) == "SPEC.NAME  ID\nn1         k1\n", renderTable(arr, h, null, 0));
+    // --columns beats the hint and uses path headers.
+    assert(renderTable(arr, h, ["key"], 0) == "KEY\nk1\n");
+
+    // Empty list: header only.
+    assert(renderTable(parseJSON(`{"items":[]}`), s, null, 0) == "KEY  STATE\n");
+
+    // No schema: first scalar keys of the first row, a single object as one row.
+    assert(renderTable(parseJSON(`{"b":1,"a":"x","o":{}}`), null, null, 0) == "A  B\nx  1\n");
+    assert(renderTable(parseJSON(`[1, "two"]`), null, null, 0) == "VALUE\n1\ntwo\n");
+
+    // Column validation against the item schema.
+    validateColumns(s, ["key", "spec.name"]);
+    import std.exception : assertThrown;
+
+    assertThrown!FieldsException(validateColumns(s, ["nope"]));
+    assertThrown!FieldsException(validateColumns(s, ["key.x"]));
+    assertThrown!FieldsException(validateColumns(s, ["spec.zzz"]));
+
+    import std.algorithm.iteration : splitter;
+    import std.algorithm.searching : canFind;
+
+    // Paths through arrays are rejected; the whole array is a valid column.
+    assertThrown!FieldsException(validateColumns(s, ["tags.x"]));
+    validateColumns(s, ["tags"]);
+    try validateColumns(s, ["nope"]);
+    catch (FieldsException e)
+        assert(e.msg.canFind("tags") && !e.msg.canFind("tags."), e.msg);
+
+    // Schema target wins: a scalar `items` next to the declared envelope is
+    // not a row source for an object response.
+    auto objCat = buildCatalog(`{"paths": {"/o": {"get": {"operationId": "getO",
+        "responses": {"200": {"description": "ok", "content": {"application/json":
+          {"schema": {"type": "object", "properties": {"name": {"type": "string"},
+            "items": {"type": "array", "items": {"type": "string"}}}}}}}}}}}}`, null, "x");
+    auto o = new Command;
+    *o = toCommand(objCat.commands[0]);
+    assert(renderTable(parseJSON(`{"name":"n","items":["a","b"]}`), o, null, 0) == "NAME\nn\n",
+        renderTable(parseJSON(`{"name":"n","items":["a","b"]}`), o, null, 0));
+
+    // Nested-only rows render their actual keys as compact JSON.
+    assert(renderTable(parseJSON(`{"detail":{"id":1}}`), null, null, 0) == "DETAIL\n{\"id\":1}\n",
+        renderTable(parseJSON(`{"detail":{"id":1}}`), null, null, 0));
+
+    // Display width: wide characters count two columns, combining marks none.
+    assert(displayWidth("東京") == 4 && displayWidth("e\u0301") == 1 && displayWidth("ab") == 2);
+    assert(renderTable(parseJSON(`[{"a":"東京","b":"x"},{"a":"ab","b":"y"}]`), null, null, 0)
+        == "A     B\n東京  x\nab    y\n");
+    // Clipping never splits a grapheme and respects wide characters.
+    assert(clip("東京都", 4) == "東…" && clip("e\u0301e\u0301e\u0301", 2) == "e\u0301…");
+    assert(displayWidth(clip("東京東京", 5)) <= 5);
+
+    // Headers are sanitized like cells.
+    assert(renderTable(parseJSON(`[{"a\nb\u001b":"x"}]`), null, null, 0) == "A B\nx\n",
+        renderTable(parseJSON(`[{"a\nb\u001b":"x"}]`), null, null, 0));
+
+    // A huge cell is clipped before padding: lines stay within the width.
+    import std.array : replicate;
+
+    auto big = parseJSON(`[{"a":"` ~ "x".replicate(100_000) ~ `","b":"y"},{"a":"s","b":"z"}]`);
+    auto bt = renderTable(big, null, null, 20);
+    assert(bt.length < 200, "padding bounded by the terminal width");
+    foreach (line; bt.splitter('\n'))
+        assert(displayWidth(line) <= 20);
+}
+
+unittest
+{
+    // #44 review round 5: rows, the synthetic value column, trailing dots,
+    // multi envelopes, hint validation, non-JSON media, positional inputs.
+    import d8ctl.specmodel : buildCatalog, SpecModelException;
+    import d8ctl.catalog : toCommand;
+    import d8ctl.dispatch : declaresInput;
+    import std.exception : assertThrown;
+
+    // An explicit empty `items` page is zero rows; a mixed array is no rows.
+    assert(renderTable(parseJSON(`{"items":[],"page":{"totalItems":0}}`), null, ["key"], 0) == "KEY\n");
+    assert(tableRows(parseJSON(`{"items":[{"a":1},2]}`), null).length == 1, "mixed: envelope row");
+    assert(tableRows(parseJSON(`{"x":[{"a":1},"s"]}`), null).length == 1);
+    // A last row of empty cells keeps its line.
+    assert(renderTable(parseJSON(`[{"a":"x"},{"a":null}]`), null, ["a"], 0) == "A\nx\n\n");
+    // `value` names a scalar row at the root only.
+    assert(tableCell(parseJSON(`"OK"`), "value") == "OK");
+    assert(tableCell(parseJSON(`{"status":"OK"}`), "status.value") == "");
+
+    auto cat = buildCatalog(`{"paths": {
+      "/t": {"get": {"operationId": "getTopo",
+        "responses": {"200": {"description": "ok", "content": {"application/json":
+          {"schema": {"type": "object", "properties": {"host": {"type": "string"}}}}}}}}},
+      "/e": {"post": {"operationId": "evaluate",
+        "responses": {"200": {"description": "ok", "content": {"application/json":
+          {"schema": {"type": "object", "properties": {
+            "expression": {"type": "string"}, "result": {"type": "string"},
+            "a": {"type": "array", "items": {"type": "object", "properties": {"x": {"type": "string"}}}},
+            "b": {"type": "array", "items": {"type": "object", "properties": {"y": {"type": "string"}}}}}}}}}}}},
+      "/x/{columns}": {"post": {"operationId": "getXml",
+        "parameters": [{"name": "columns", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {"200": {"description": "ok", "content": {"text/xml": {"schema": {"type": "string"}}}}}}},
+      "/p": {"get": {"operationId": "getPlain",
+        "responses": {"200": {"description": "ok", "content": {"*/*": {"schema": {"type": "string"}}}}}}}}}`,
+        null, "x");
+    Command[] cs;
+    foreach (ref m; cat.commands)
+        cs ~= toCommand(m);
+    // `host.` is not `host`.
+    validateColumns(&cs[0], ["host"]);
+    assertThrown!FieldsException(validateColumns(&cs[0], ["host."]));
+    // multi: the envelope's scalar fields are table columns; --fields unchanged.
+    assert(cs[1].responseTarget == "multi");
+    validateColumns(&cs[1], ["expression", "result", "a"]);
+    assertThrown!FieldsException(validateColumns(&cs[1], ["nope"]));
+    assertThrown!FieldsException(validateFields(&cs[1], ["expression"]));
+    // Declared non-JSON media is known up front; a wildcard is not.
+    assert(cs[2].nonJsonResponse && !cs[3].nonJsonResponse);
+    // A path parameter owns no flag.
+    assert(!declaresInput(&cs[2], "columns"));
+
+    // A hint must name row fields when the schema declares them.
+    assertThrown!SpecModelException(buildCatalog(`{"paths": {"/h": {"get": {"operationId": "listH",
+        "x-cli": {"table": {"columns": ["tags.name"]}},
+        "responses": {"200": {"description": "ok", "content": {"application/json":
+          {"schema": {"type": "array", "items": {"type": "object", "properties": {
+            "tags": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}}}}}}}}}}}}}}}`,
+        null, "x"));
+}
+
+unittest
+{
+    // #44 review round 6: open object items, scalar arrays, flags, schema-
+    // resolved columns, nullable objects, every 2xx media type.
+    import d8ctl.specmodel : buildCatalog;
+    import d8ctl.catalog : toCommand;
+    import std.exception : assertThrown;
+
+    // Regional-indicator pairs are one two-column flag; a lone one is one.
+    assert(displayWidth("\U0001F1E9\U0001F1EA") == 2);
+    assert(displayWidth("\U0001F1E9") == 1);
+    assert(displayWidth("\U0001F1E9\U0001F1EA\U0001F1EB\U0001F1F7") == 4);
+
+    auto cat = buildCatalog(`{"paths": {
+      "/o": {"get": {"operationId": "listOpen",
+        "responses": {"200": {"description": "ok", "content": {"application/json":
+          {"schema": {"type": "object", "properties": {"total": {"type": "integer"},
+            "items": {"type": "array", "items": {"type": "object"}}}}}}}}}},
+      "/s": {"get": {"operationId": "listNames",
+        "responses": {"200": {"description": "ok", "content": {"application/json":
+          {"schema": {"type": "array", "items": {"type": "string"}}}}}}}},
+      "/l": {"get": {"operationId": "listLit",
+        "responses": {"200": {"description": "ok", "content": {"application/json":
+          {"schema": {"type": "array", "items": {"type": "object", "properties": {
+            "spec.name": {"type": "string"},
+            "spec": {"type": "object", "properties": {"name": {"type": "string"}}},
+            "owner": {"anyOf": [{"type": "object", "properties": {"name": {"type": "string"}}},
+              {"type": "null"}]}}}}}}}}}},
+      "/m": {"post": {"operationId": "mixed",
+        "responses": {"200": {"description": "ok", "content": {"text/plain": {"schema": {"type": "string"}}}},
+          "201": {"description": "ok", "content": {"application/JSON": {}}}}}},
+      "/i": {"post": {"operationId": "image",
+        "responses": {"200": {"description": "ok", "content": {"image/*": {"schema": {"type": "string"}}}}}}}}}`,
+        null, "x");
+    Command[] cs;
+    foreach (ref m; cat.commands)
+        cs ~= toCommand(m);
+
+    // Object items without named properties are still rows.
+    auto open = parseJSON(`{"total":2,"items":[{"k":"a"},{"k":"b"}]}`);
+    assert(tableRows(open, &cs[0]).length == 2);
+    validateColumns(&cs[0], ["k"]);
+    assert(renderTable(open, &cs[0], ["k"], 0) == "K\na\nb\n", renderTable(open, &cs[0], ["k"], 0));
+
+    // A scalar array accepts only the synthetic value column.
+    validateColumns(&cs[1], ["value"]);
+    assertThrown!FieldsException(validateColumns(&cs[1], ["typo"]));
+    assert(renderTable(parseJSON(`["a","b"]`), &cs[1], null, 0) == "VALUE\na\nb\n");
+
+    // A declared literal `spec.name` wins; absent, its cell is empty.
+    auto lit = parseJSON(`[{"spec":{"name":"nested"}}]`);
+    assert(renderTable(lit, &cs[2], ["spec.name"], 0) == "SPEC.NAME\n\n", renderTable(lit, &cs[2], ["spec.name"], 0));
+    // Nullable object: paths through the object branch; null is empty.
+    validateColumns(&cs[2], ["owner.name"]);
+    assert(renderTable(parseJSON(`[{"owner":null},{"owner":{"name":"o"}}]`), &cs[2], ["owner.name"], 0)
+        == "OWNER.NAME\n\no\n");
+
+    // Every 2xx counts; JSON media match case-insensitively; image/* is not JSON.
+    assert(!cs[3].nonJsonResponse);
+    assert(cs[4].nonJsonResponse);
+}
+
+unittest
+{
+    // #44 review round 7: open arrays keep --fields, self-referencing nullable
+    // components load, stream media is rejected for json operations too.
+    import d8ctl.specmodel : buildCatalog;
+    import d8ctl.catalog : toCommand;
+
+    auto cat = buildCatalog(`{"paths": {
+      "/o": {"get": {"operationId": "listOpen",
+        "responses": {"200": {"description": "ok", "content": {"application/json":
+          {"schema": {"type": "object", "properties": {"total": {"type": "integer"},
+            "items": {"type": "array", "items": {"type": "object"}}}}}}}}}},
+      "/n": {"get": {"operationId": "getNode",
+        "responses": {"200": {"description": "ok", "content": {"application/json":
+          {"schema": {"$ref": "#/components/schemas/Node"}}}}}}},
+      "/s": {"post": {"operationId": "stream",
+        "responses": {"200": {"description": "ok", "content": {"application/x-ndjson":
+          {"schema": {"type": "object", "properties": {"k": {"type": "string"}}}}}}}}}},
+      "components": {"schemas": {"Node": {"anyOf": [{"type": "object", "properties": {
+        "name": {"type": "string"}, "next": {"$ref": "#/components/schemas/Node"}}}, {"type": "null"}]}}}}`,
+        null, "x");
+    Command[] cs;
+    foreach (ref m; cat.commands)
+        cs ~= toCommand(m);
+
+    // --fields=items keeps only `items`; the table still renders its rows.
+    assert(cs[0].responseTarget == "object" && cs[0].tableSelection == "items");
+    validateFields(&cs[0], ["items"]);
+    auto open = parseJSON(`{"total":2,"items":[{"k":"a"},{"k":"b"}]}`);
+    assert(selectFields(open, ["items"], &cs[0]).toString == `{"items":[{"k":"a"},{"k":"b"}]}`,
+        selectFields(open, ["items"], &cs[0]).toString);
+    assert(tableRows(open, &cs[0]).length == 2);
+    validateColumns(&cs[0], ["k"]);
+
+    // The self-referencing nullable component loaded (getNode is listed).
+    assert(cs[1].operationId == "getNode");
+    // A schema-described ndjson stream is not JSON: no table.
+    assert(cs[2].nonJsonResponse);
 }

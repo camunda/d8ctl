@@ -138,6 +138,22 @@ struct ModelCommand
     /// item fields); `multi` targets carry the array names, each with its
     /// items' fields as children.
     ModelResponseField[] responseFields;
+    /// `x-cli.table.columns` (d8ctl#44): dotted item paths for `--output=table`,
+    /// and their headers (parallel; an empty header means the path itself).
+    /// Empty = the first scalar item fields.
+    string[] tableColumns;
+    string[] tableHeaders;
+    /// `multi` targets (d8ctl#44): the whole envelope's fields, the row
+    /// `--output=table` renders (`responseFields` keeps only the arrays,
+    /// which `--fields` selects through). Empty for other targets.
+    ModelResponseField[] tableFields;
+    /// The success response declares only non-JSON media (XML, octet-stream,
+    /// plain text): `--output=table` is rejected before any request.
+    bool nonJsonResponse;
+    /// The envelope's only array of open objects (`items: {type: object}`):
+    /// the rows `--output=table` renders, columns from the payload. `--fields`
+    /// keeps the `object` target, so it is recorded apart from `selection`.
+    string tableSelection;
     /// `x-idempotency-key` (d8ctl#42), resolved against its lookup
     /// operation; `fields` empty = the operation has none.
     ModelIdempotency idempotency;
@@ -910,6 +926,34 @@ private bool isObjectWithProps(Spec spec, J schema, bool[string] seen, size_t de
     return false;
 }
 
+/// The one non-null variant of a `oneOf`/`anyOf` whose other variants are
+/// all `{type: null}` (a nullable property), else null.
+private J nullableBranch(Spec spec, J prop)
+{
+    if (prop is null || !prop.isObj)
+        return null;
+    if (prop.has("$ref") && prop.fields.length == 1)
+    {
+        const n = spec.refName(prop);
+        prop = n.length ? spec.schemas.get(n) : null;
+        if (prop is null || !prop.isObj)
+            return null;
+    }
+    J[] variants = itemsOf(prop.get("oneOf")).dup ~ itemsOf(prop.get("anyOf"));
+    if (variants.length < 2)
+        return null;
+    J only;
+    foreach (v; variants)
+    {
+        if (v.isObj && v.fields.length == 1 && v.get("type") !is null && v.get("type").orS("") == "null")
+            continue;
+        if (only !is null)
+            return null;
+        only = v;
+    }
+    return only;
+}
+
 /// One flattened property as a selectable response field. Object properties
 /// recurse, so a dotted path can go as deep as the schema declares objects;
 /// arrays of objects carry their item fields as children.
@@ -920,6 +964,26 @@ private ModelResponseField responseFieldOf(Spec spec, string name, J prop, bool[
         throw new OpenApiLimitException("response schema expands to too many fields");
     if (depth > maxSchemaDepth)
         throw new OpenApiLimitException("response field nesting too deep");
+    // A nullable object (`anyOf: [object, {type: null}]`) selects like the
+    // object: a null value renders as an empty cell.
+    if (auto branch = nullableBranch(spec, prop))
+    {
+        // A `$ref` to a nullable component is expanded here, so record the
+        // component on this branch: a self-reference stays a leaf.
+        if (prop.has("$ref") && prop.fields.length == 1)
+        {
+            const comp = spec.refName(prop);
+            if (comp.length)
+            {
+                if (comp in seen)
+                    return ModelResponseField(name, "object");
+                seen = seen.dup;
+                seen[comp] = true;
+            }
+        }
+        work--;
+        return responseFieldOf(spec, name, branch, seen, work, depth + 1);
+    }
     ModelResponseField f;
     f.name = name;
     f.kind = classifyProp(spec, prop);
@@ -1010,8 +1074,10 @@ private ModelResponseField[] objectFields(Spec spec, J schema, bool[string] seen
 /// their fields too; type inspection never consumes the visited set the
 /// property enumeration needs.
 private void responseModel(Spec spec, ref OpInfo op, out string target, out string selection,
-    out ModelResponseField[] fields)
+    out ModelResponseField[] fields, out ModelResponseField[] envelope, out string tableSelection)
 {
+    envelope = null;
+    tableSelection = null;
     target = null;
     selection = null;
     fields = null;
@@ -1034,7 +1100,14 @@ private void responseModel(Spec spec, ref OpInfo op, out string target, out stri
     {
         auto items = arrayItems(spec, schema, null);
         if (!propNames(spec, items, null))
-            return; // an array of scalars: nothing to select
+        {
+            // An array of scalars: nothing for --fields to select, but its
+            // table rows are known to be the synthetic `value` column.
+            const ik = classifyProp(spec, items);
+            if (items !is null && (ik == "string" || ik == "integer" || ik == "number" || ik == "boolean"))
+                envelope = [ModelResponseField("value", ik)];
+            return;
+        }
         target = "array";
         fields = objectFields(spec, items, null, work);
         return;
@@ -1048,10 +1121,15 @@ private void responseModel(Spec spec, ref OpInfo op, out string target, out stri
     // property declaration comes from the flattened envelope, so arrays
     // declared inside a oneOf/anyOf variant are found too.
     ModelResponseField[] arrays;
+    // Each envelope property is expanded once (against maxResponseFields)
+    // and reused for every target below.
+    ModelResponseField[] all;
+    ModelResponseField[] openArrays;
     foreach (n; flat.names)
     {
         auto prop = flat.props[n];
         auto f = responseFieldOf(spec, n, prop, null, work);
+        all ~= f;
         if (f.kind != "array")
         {
             // classifyProp reports a oneOf/anyOf as `json`; an array variant
@@ -1064,12 +1142,29 @@ private void responseModel(Spec spec, ref OpInfo op, out string target, out stri
                     f.children = objectFields(spec, items, null, work);
             }
         }
+        all[$ - 1] = f;
+        auto items = arrayItems(spec, prop, null);
+        if (f.kind == "array" && items !is null && !f.children.length)
+        {
+            // Object items without named properties (`items: {type: object}`)
+            // are still table rows; their columns come from the payload.
+            bool[string] own;
+            if (unwrapType(spec, items, own) == "object" && !isObjectWithProps(spec, items, null))
+                openArrays ~= f;
+        }
         if (f.kind != "array" || !f.children.length)
             continue;
-        auto items = arrayItems(spec, prop, null);
         if (items is null || !isObjectWithProps(spec, items, null))
             continue;
         arrays ~= f;
+    }
+    if (!arrays.length && openArrays.length == 1)
+    {
+        // Table rows only: --fields keeps the plain `object` target.
+        tableSelection = openArrays[0].name;
+        target = "object";
+        fields = all;
+        return;
     }
     if (arrays.length == 1)
     {
@@ -1078,19 +1173,21 @@ private void responseModel(Spec spec, ref OpInfo op, out string target, out stri
         // `items.a` reaches an item field through the array's name.
         target = "items";
         selection = arrays[0].name;
-        foreach (n; flat.names)
-            fields ~= n == selection ? arrays[0] : responseFieldOf(spec, n, flat.props[n], null, work);
+        foreach (i, n; flat.names)
+            fields ~= n == selection ? arrays[0] : all[i];
         return;
     }
     if (arrays.length > 1)
     {
         target = "multi";
         fields = arrays;
+        // `all` already holds every expanded envelope field (arrays included)
+        // in declaration order: no per-array rescan.
+        envelope = all;
         return;
     }
     target = "object";
-    foreach (n; flat.names)
-        fields ~= responseFieldOf(spec, n, flat.props[n], null, work);
+    fields = all;
 }
 
 /// The (possibly `$ref`/`allOf`/object-union-nested) declaration of property
@@ -1186,6 +1283,9 @@ struct CliExt
     bool exclude;
     /// Positional argument names, overriding path-parameter order.
     string[] positional;
+    /// `table.columns` (d8ctl#44): dotted item paths and their headers (parallel).
+    string[] tableColumns;
+    string[] tableHeaders;
     /// True when `x-cli` is empty or holds a safety/naming key (it then
     /// overrides the x-mcp operator default; unknown/display keys do not).
     bool present;
@@ -1370,6 +1470,20 @@ CliExt parseCliExt(J vendorExtensions, string where, ref CliCompat compat, strin
                     throw new SpecModelException("x-cli.table must be an object", where ~ "/x-cli/table");
                 compat.droppedHints ~= "'table' (" ~ (opId.length ? opId : where) ~ ")";
             }
+            else if (!compat.lenient)
+                parseTableHint(x.fields[k], where ~ "/x-cli/table", c);
+            else
+            {
+                // Runtime: a malformed hint drops the whole hint, not the extension.
+                auto t = c;
+                try
+                {
+                    parseTableHint(x.fields[k], where ~ "/x-cli/table", t);
+                    c = t;
+                }
+                catch (SpecModelException)
+                    compat.droppedHints ~= "'table' (" ~ (opId.length ? opId : where) ~ ")";
+            }
             break;
         default:
             if (!compat.lenient || isSafetyKeyTypo(k))
@@ -1395,6 +1509,107 @@ CliExt parseCliExt(J vendorExtensions, string where, ref CliCompat compat, strin
         c.exclude = true;
     }
     return c;
+}
+
+/// The fields a `--output=table` row has, per the response schema (mirrors
+/// `d8ctl.output.tableItemFields`); empty when the schema does not say.
+private const(ModelResponseField)[] modelTableFields(const ref ModelCommand c)
+{
+    if (c.tableSelection.length)
+        return null;
+    if (c.responseTarget == "multi" || !c.responseTarget.length)
+        return c.tableFields;
+    if (c.responseTarget == "array" || c.responseTarget == "object")
+        return c.responseFields;
+    if (c.responseTarget == "items")
+        foreach (ref f; c.responseFields)
+            if (f.name == c.selection)
+                return f.children;
+    return null;
+}
+
+/// True when dotted `path` names a declared row field without crossing an
+/// array (longest declared name first; an empty remainder is an exact match).
+private bool tablePathDeclared(const(ModelResponseField)[] fields, string path)
+{
+    import std.algorithm.searching : startsWith;
+
+    while (path.length)
+    {
+        const(ModelResponseField)* best;
+        foreach (i, ref f; fields)
+            if ((best is null || f.name.length > best.name.length)
+                && (path == f.name || (path.length > f.name.length + 1 && path.startsWith(f.name)
+                    && path[f.name.length] == '.')))
+                best = &fields[i];
+        if (best is null)
+            return false;
+        path = path.length > best.name.length ? path[best.name.length + 1 .. $] : null;
+        if (path.length && best.kind == "array")
+            return false;
+        fields = best.children;
+    }
+    return true;
+}
+
+/// `x-cli.table.columns` must name row fields when the schema declares them
+/// (d8ctl#44): a hint the renderer could only show as a blank column fails
+/// at load time, like the same `--columns` fails at the command line.
+private void validateTableHint(const ref ModelCommand c, string where)
+{
+    auto fields = modelTableFields(c);
+    if (!fields.length)
+        return;
+    foreach (i, path; c.tableColumns)
+        if (!tablePathDeclared(fields, path))
+            throw new SpecModelException("x-cli.table column '" ~ path ~ "' is not a field of the "
+                ~ c.operationId ~ " response rows", where ~ "/x-cli/table/columns/" ~ i.to!string);
+}
+
+/// `x-cli.table` (d8ctl#44): `{"columns": [path | {"path", "header"?}, ...]}`.
+/// Paths are dotted item field names; anything else fails closed.
+private void parseTableHint(J t, string where, ref CliExt c)
+{
+    if (!t.isObj)
+        throw new SpecModelException("x-cli.table must be an object", where);
+    foreach (k; keysOf(t))
+        if (k != "columns")
+            throw new SpecModelException("unknown x-cli.table key '" ~ k ~ "'", where ~ "/" ~ pointerEscape(k));
+    auto cols = t.get("columns");
+    if (cols is null || !cols.isArr || !itemsOf(cols).length)
+        throw new SpecModelException("x-cli.table.columns must be a non-empty array", where ~ "/columns");
+    foreach (i, col; itemsOf(cols))
+    {
+        const at = where ~ "/columns/" ~ i.to!string;
+        string path, header;
+        if (col.isStr)
+            path = col.text;
+        else if (col.isObj)
+        {
+            foreach (k; keysOf(col))
+                if (k != "path" && k != "header")
+                    throw new SpecModelException("unknown x-cli.table column key '" ~ k ~ "'",
+                        at ~ "/" ~ pointerEscape(k));
+            auto p = col.get("path");
+            if (p is null || !p.isStr)
+                throw new SpecModelException("x-cli.table column needs a string path", at ~ "/path");
+            path = p.text;
+            if (auto h = col.get("header"))
+            {
+                if (!h.isStr)
+                    throw new SpecModelException("x-cli.table column header must be a string", at ~ "/header");
+                header = h.text;
+            }
+        }
+        else
+            throw new SpecModelException("x-cli.table column must be a path or {path, header}", at);
+        import std.algorithm : any, splitter;
+
+        if (!path.length || path.splitter('.').any!(s => !s.length))
+            throw new SpecModelException("x-cli.table column path '" ~ path ~ "' is not a dotted field path", at);
+        c.tableColumns ~= path;
+        c.tableHeaders ~= header;
+    }
 }
 
 /// A non-empty JSON array of kebab-case words. A string (the pre-ADR-0068
@@ -1540,10 +1755,61 @@ private J resolveComponent(Spec spec, J node, string kind, string where)
     throw new OpenApiLimitException("$ref chain too long", where);
 }
 
+/// True when the operation's success response declares content and none of
+/// its media types is JSON (or a `*/*` wildcard): its body is never JSON.
+private bool successMediaNonJson(Spec spec, ref OpInfo op)
+{
+    auto item = spec.spec.get("paths").get(op.path);
+    auto opNode = item is null ? null : item.get(op.method.toLower);
+    if (opNode is null)
+        return false;
+    auto responses = opNode.get("responses");
+    const where = "#/paths/" ~ pointerEscape(op.path) ~ "/" ~ op.method.toLower;
+    // Every declared 2xx counts: any JSON-capable media type means the body
+    // may be JSON; only content that is never JSON makes the answer true.
+    bool declared;
+    foreach (code; keysOf(responses))
+    {
+        if (!(code.length == 3 && code[0] == '2'))
+            continue;
+        auto resp = resolveComponent(spec, responses.fields[code], "responses", where ~ "/responses/" ~ code);
+        foreach (m; keysOf(resp.get("content")))
+        {
+            if (jsonCapableMedia(m))
+                return false;
+            declared = true;
+        }
+    }
+    return declared;
+}
+
+/// A media type whose body may be JSON: `…json` / `…+json` (any case,
+/// parameters ignored) or the `*/*` / `application/*` wildcards.
+private bool jsonCapableMedia(string m)
+{
+    import std.string : strip;
+    import std.uni : toLower;
+
+    auto t = m.toLower;
+    const semi = t.indexOf(';');
+    if (semi >= 0)
+        t = t[0 .. semi];
+    t = t.strip;
+    if (t == "*/*" || t == "application/*")
+        return true;
+    const slash = t.indexOf('/');
+    if (slash < 0)
+        return false;
+    const sub = t[slash + 1 .. $];
+    return sub == "json" || (sub.length > 5 && sub[$ - 5 .. $] == "+json");
+}
+
 private J jsonContent(J content)
 {
+    import std.uni : toLower;
+
     foreach (k; keysOf(content))
-        if (k.indexOf("json") >= 0)
+        if (k.toLower.indexOf("json") >= 0)
             return content.fields[k];
     return null;
 }
@@ -1865,7 +2131,32 @@ Catalog buildCatalog(Spec spec, string ns, ref CliCompat compat)
         // Empty means path order (the default); only x-cli.positional is recorded.
         c.positional = n.explicitPositional ? n.positional : null;
         c.paths = n.explicit ? [n.command] ~ n.aliases : null;
-        responseModel(spec, op, c.responseTarget, c.selection, c.responseFields);
+        responseModel(spec, op, c.responseTarget, c.selection, c.responseFields, c.tableFields,
+            c.tableSelection);
+        c.nonJsonResponse = (c.kind == "json" || c.kind == "text") && successMediaNonJson(spec, op);
+        {
+            // Already validated (and its unknown keys reported) by the naming
+            // pass; re-read with the same leniency, quietly.
+            CliCompat quiet;
+            quiet.lenient = compat.lenient;
+            auto hint = parseCliExt(op.vendorExtensions, where, quiet, op.operationId);
+            c.tableColumns = hint.tableColumns;
+            c.tableHeaders = hint.tableHeaders;
+            if (!compat.lenient)
+                validateTableHint(c, where);
+            else
+            {
+                // Runtime: a hint naming fields the schema lacks falls back to defaults.
+                try
+                    validateTableHint(c, where);
+                catch (SpecModelException)
+                {
+                    c.tableColumns = null;
+                    c.tableHeaders = null;
+                    compat.droppedHints ~= "'table' (" ~ (op.operationId.length ? op.operationId : where) ~ ")";
+                }
+            }
+        }
         if (c.positional.length)
         {
             string[] fields;
@@ -2365,7 +2656,10 @@ string renderCatalogModule(const ref Catalog cat, string generator)
                 c.rootServer ? "true" : "false", c.operatorOnly ? "true" : "false",
                 dStringArray(c.positional), dPaths(c.paths),
                 dString(c.responseTarget), dString(c.selection), dResponseFields(c.responseFields),
-                dVariants(c.variants), dParams(c.params), dIdempotency(c.idempotency)])
+                dVariants(c.variants), dParams(c.params),
+                dStringArray(c.tableColumns), dStringArray(c.tableHeaders),
+                dResponseFields(c.tableFields), c.nonJsonResponse ? "true" : "false",
+                dString(c.tableSelection), dIdempotency(c.idempotency)])
             rows.put("        " ~ v ~ ",\n");
         rows.put("    ),");
     }
@@ -2458,6 +2752,16 @@ struct Command
     BodyVariant[] variants;
     /// Typed path + query parameters (d8ctl#39), in spec order.
     ParamField[] params;
+    /// ` ~ "`x-cli.table.columns`" ~ ` (d8ctl#44): dotted item paths for ` ~ "`--output=table`" ~ `.
+    string[] tableColumns;
+    /// Their headers (parallel; empty = the path itself).
+    string[] tableHeaders;
+    /// ` ~ "`multi`" ~ ` targets: the whole envelope's fields (the row ` ~ "`--output=table`" ~ ` renders).
+    ResponseField[] tableFields;
+    /// The success response declares only non-JSON media: no ` ~ "`--output=table`" ~ `.
+    bool nonJsonResponse;
+    /// The envelope's only open-object array: the table's rows (` ~ "`--fields`" ~ ` keeps ` ~ "`object`" ~ `).
+    string tableSelection;
     /// ` ~ "`x-idempotency-key`" ~ ` (d8ctl#42); ` ~ "`fields`" ~ ` empty = none.
     IdempotencyKey idempotency;
 }
@@ -2678,6 +2982,12 @@ unittest
         {"operationId": "getX", "x-cli": {"positional": "id"}, "responses": {}}}}}`));
     assertThrown!SpecModelException(buildCatalog(`{"paths": {"/x": {"get":
         {"operationId": "getX", "x-cli": {"exclude": "yes"}, "responses": {}}}}}`));
+    // x-cli.table (d8ctl#44) fails closed on malformed hints.
+    foreach (bad; [`{"columns": []}`, `{"columns": "a"}`, `{"cols": ["a"]}`, `{"columns": ["a..b"]}`,
+            `{"columns": [1]}`, `{"columns": [{"header": "H"}]}`, `{"columns": [{"path": "a", "x": 1}]}`,
+            `{"columns": [{"path": "a", "header": 2}]}`, `[]`])
+        assertThrown!SpecModelException(buildCatalog(`{"paths": {"/x": {"get":
+            {"operationId": "getX", "x-cli": {"table": ` ~ bad ~ `}, "responses": {}}}}}`, null, "t"));
     // The pre-ADR-0068 string form is rejected with a clear message.
     try
     {
@@ -2768,6 +3078,15 @@ unittest
     auto mcpOff = buildCatalog(`{"paths": {"/x": {"get":
         {"operationId": "getX", "x-mcp": false, "responses": {}}}}}`, null, "nwf");
     assert(mcpOff.commands[0].operatorOnly);
+    // A table-only x-cli hint keeps the x-mcp operator-only default (#44).
+    auto mcpTable = buildCatalog(`{"paths": {"/x": {"get":
+        {"operationId": "getX", "x-mcp": false, "x-cli": {"table": {"columns": ["a"]}}, "responses": {}}}}}`,
+        null, "nwf");
+    assert(mcpTable.commands[0].operatorOnly);
+    auto mcpExcl = buildCatalog(`{"paths": {"/x": {"get":
+        {"operationId": "getX", "x-mcp": {"exclude": true}, "x-cli": {"table": {"columns": ["a"]}},
+         "responses": {}}}}}`, null, "nwf");
+    assert(mcpExcl.commands[0].operatorOnly);
 }
 
 /// Review regressions: response order, type unions, required merge, nested allOf, ref limit, collisions.
@@ -3571,6 +3890,19 @@ unittest
     buildCatalog(`{"paths": {"/a": {"get": {"operationId": "getA",
         "x-cli": {"table": {"columns": ["id"]}}, "responses": {}}}}}`, null, "x", clean);
     assert(!clean.warnings.length);
+
+    // Runtime: a malformed or stale table hint drops the hint, not the extension.
+    foreach (xcli; [`{"table": {"columns": []}}`, `{"table": {"columns": ["nope"]}}`])
+    {
+        auto doc = `{"paths": {"/a": {"get": {"operationId": "getA", "x-cli": ` ~ xcli
+            ~ `, "responses": {"200": {"description": "ok", "content": {"application/json": {"schema":
+            {"type": "object", "properties": {"id": {"type": "string"}}}}}}}}}}}`;
+        assertThrown!SpecModelException(buildCatalog(doc), xcli);
+        auto rc = CliCompat.runtime;
+        auto rcat = buildCatalog(doc, null, "x", rc);
+        assert(rcat.commands.length == 1 && !rcat.commands[0].tableColumns.length, xcli);
+        assert(rc.warnings.length == 1 && rc.warnings[0].indexOf("getA") >= 0, rc.warnings.join("|"));
+    }
 
     // An unknown or display-only x-cli does not lift x-mcp's operator default.
     foreach (xcli; [`{"sparkle": 1}`, `{"table": {"columns": ["id"]}}`, `{"table": 3}`])
