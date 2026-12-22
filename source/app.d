@@ -5,8 +5,10 @@ module app;
 @safe:
 
 import d8ctl.app : run;
+import d8ctl.safeio : exitNow;
 
 int main(string[] args)
 {
-    return run(args);
+    // Not `return`: druntime teardown can crash under the SDK's I/O thread (#60).
+    exitNow(run(args));
 }
