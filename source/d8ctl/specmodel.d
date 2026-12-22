@@ -153,6 +153,10 @@ struct ModelIdempotency
     /// field, path or query parameter, or a dotted path into the body
     /// (`dispatch.idempotencyKey`). The first present in a request is used.
     string[] fields;
+    /// Per `fields` entry: true when the selector was resolved as a dotted
+    /// walk into the body, false when it names a declared input exactly.
+    /// The dispatcher honours this binding and never falls back (#64).
+    bool[] nested;
     /// operationId of the lookup.
     string lookup;
     /// The lookup parameter the key binds to.
@@ -1960,6 +1964,7 @@ private ModelIdempotency idempotencyOf(Spec spec, ref OpInfo op, const ref Model
         // An exact declared input name wins over a dotted body path (a
         // parameter may be named `request.id`); ambiguity is rejected below.
         const dot = inputs.canFind(f) ? -1 : f.indexOf('.');
+        m.nested ~= dot >= 0;
         if (dot >= 0)
         {
             // A dotted selector walks into the body (#64): its first segment
@@ -2333,7 +2338,15 @@ private string dIdempotency(const ref ModelIdempotency m)
     return "IdempotencyKey(" ~ dStringArray(m.fields) ~ ", " ~ dString(m.lookup) ~ ", " ~ dString(m.lookupParam)
         ~ ", " ~ dString(m.lookupMethod) ~ ", " ~ dString(m.lookupPath) ~ ", "
         ~ (m.lookupParamInPath ? "true" : "false") ~ ", " ~ dString(m.lookupKind) ~ ", "
-        ~ (m.lookupRootServer ? "true" : "false") ~ ")";
+        ~ (m.lookupRootServer ? "true" : "false") ~ ", " ~ dBoolArray(m.nested) ~ ")";
+}
+
+private string dBoolArray(const bool[] a)
+{
+    string r = "[";
+    foreach (i, b; a)
+        r ~= (i ? ", " : "") ~ (b ? "true" : "false");
+    return r ~ "]";
 }
 
 /// Render `cat` as the D source of `d8ctl.generated.catalog`; `generator` names the script in the header.
@@ -2462,6 +2475,8 @@ struct IdempotencyKey
     bool lookupParamInPath;
     string lookupKind;
     bool lookupRootServer;
+    /// Per fields entry: a dotted walk into the body (true) or an exact input name (false).
+    bool[] nested;
 }
 
 /// A path or query parameter (d8ctl#39). ` ~ "`location`" ~ ` is ` ~ "`path` or `query`" ~ `;
@@ -3433,6 +3448,9 @@ unittest
         == ["dispatch.idempotencyKey"]);
     assert(keyOf(buildCatalog(spec2(`{"field": ["dispatch.idempotencyKey", "pr"], "lookup": "getRun"}`))).fields
         == ["dispatch.idempotencyKey", "pr"]);
+    // The binding (nested walk vs exact input) is kept per selector.
+    assert(keyOf(buildCatalog(spec2(`{"field": ["dispatch.idempotencyKey", "pr"], "lookup": "getRun"}`))).nested
+        == [true, false]);
     // An exact declared name containing a dot (a query parameter
     // `request.id`) resolves as that input, not as a body path.
     {
@@ -3442,6 +3460,7 @@ unittest
             "parameters": [{"name": "request.id", "in": "query", "schema": {"type": "string"}}],
             "responses": {}}}}}`;
         assert(keyOf(buildCatalog(q)).fields == ["request.id"]);
+        assert(keyOf(buildCatalog(q)).nested == [false]);
     }
     // Invalid values fail closed at build time (strict).
     foreach (bad; [`[]`, `[""]`, `["pr", 1]`, `["pr", "pr"]`, `["pr", "nope"]`, `"nope.x"`, `"pr..x"`,

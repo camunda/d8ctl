@@ -97,6 +97,8 @@ struct IdempotencyKey
     bool lookupParamInPath;
     string lookupKind;
     bool lookupRootServer;
+    /// Per fields entry: a dotted walk into the body (true) or an exact input name (false).
+    bool[] nested;
 }
 
 /// A path or query parameter (d8ctl#39). `location` is `path` or `query`;

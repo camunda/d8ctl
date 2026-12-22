@@ -332,40 +332,47 @@ string idempotencyKeyValue(const Command* c, JSONValue body_, const string[strin
 private string selectorValue(const Command* c, string f, JSONValue body_, const string[string] named,
     const string[] pathNames, const string[] pathValues, out bool present)
 {
-    import std.array : split;
-    import std.string : indexOf;
-
-    // Exact declared names first (a parameter or top-level body field may
-    // itself contain a dot), then a dotted walk into the body.
+    // The spec model bound each selector to one location (#64): an exact
+    // declared input, or a dotted walk into the body. Honour that binding;
+    // a missing bound location is absent, never a fallback to the other.
+    foreach (i, sel; c.idempotency.fields)
+        if (sel == f && i < c.idempotency.nested.length && c.idempotency.nested[i])
+            return walkBody(f, body_, present);
+    if (isPathParam(c, f))
     {
-        if (isPathParam(c, f))
-        {
-            foreach (i, p; pathNames)
-                if (p == f)
-                {
-                    present = true;
-                    return pathValues[i];
-                }
-            return null;
-        }
-        if (isQueryFlag(c, f))
-        {
-            if (auto v = f in named)
+        foreach (i, p; pathNames)
+            if (p == f)
             {
                 present = true;
-                return *v;
+                return pathValues[i];
             }
-            return null;
-        }
-        if (body_.type == JSONType.object && f.indexOf('.') >= 0)
-            if (auto exact = f in body_.objectNoRef)
-            {
-                present = true;
-                if (exact.type == JSONType.string) return exact.str;
-                if (exact.type == JSONType.null_) return null;
-                return exact.toString;
-            }
+        return null;
     }
+    if (isQueryFlag(c, f))
+    {
+        if (auto v = f in named)
+        {
+            present = true;
+            return *v;
+        }
+        return null;
+    }
+    if (body_.type != JSONType.object)
+        return null;
+    auto exact = f in body_.objectNoRef;
+    if (exact is null)
+        return null;
+    present = true;
+    if (exact.type == JSONType.string) return exact.str;
+    if (exact.type == JSONType.null_) return null;
+    return exact.toString;
+}
+
+/// Walk a dotted selector into the body.
+private string walkBody(string f, JSONValue body_, out bool present)
+{
+    import std.array : split;
+
     JSONValue cur = body_;
     foreach (seg; f.split("."))
     {
@@ -1051,6 +1058,7 @@ unittest
     assert(idempotencyKeyValue(c, parseJSON(`{"x": 1}`), null, null, null, used) is null && !used.length);
     assertThrown!UsageException(idempotencyKeyValue(c, parseJSON(`{"pr": "", "url": "u"}`), null, null, null));
     c.idempotency.fields = ["dispatch.idempotencyKey"];
+    c.idempotency.nested = [true];
     assert(idempotencyKeyValue(c, parseJSON(`{"dispatch": {"idempotencyKey": "k1"}}`), null, null, null, used)
         == "k1" && used == "dispatch.idempotencyKey");
     assert(idempotencyKeyValue(c, parseJSON(`{"dispatch": {}}`), null, null, null) is null);
@@ -1058,14 +1066,22 @@ unittest
     assert(idempotencyKeyValue(c, parseJSON(`{"dispatch": {"idempotencyKey": 7}}`), null, null, null) == "7");
     assertThrown!UsageException(idempotencyKeyValue(c, parseJSON(`{"dispatch": {"idempotencyKey": null}}`),
         null, null, null));
-    // An exact name with a dot wins: a query parameter, then a top-level body key.
+    // An exact name with a dot: a query parameter, then a top-level body key.
     c.idempotency.fields = ["request.id"];
+    c.idempotency.nested = [false];
     c.optionalQuery = ["request.id"];
     assert(idempotencyKeyValue(c, JSONValue(null), ["request.id": "rq"], null, null, used) == "rq");
     c.optionalQuery = null;
     assert(idempotencyKeyValue(c, parseJSON(`{"request.id": "flat", "request": {"id": "n"}}`), null, null, null)
         == "flat");
-    assert(idempotencyKeyValue(c, parseJSON(`{"request": {"id": "n"}}`), null, null, null) == "n");
+    // A missing literal binding is absent: never falls through to the nested value.
+    assert(idempotencyKeyValue(c, parseJSON(`{"request": {"id": "n"}}`), null, null, null) is null);
+    // A nested binding reads only the nested value, never a same-named literal key.
+    c.idempotency.nested = [true];
+    assert(idempotencyKeyValue(c, parseJSON(`{"request.id": "wrong", "request": {"id": "real"}}`),
+        null, null, null) == "real");
+    assert(idempotencyKeyValue(c, parseJSON(`{"request.id": "wrong"}`), null, null, null) is null);
+    c.idempotency.nested = null;
     c.idempotency.fields = null;
 
     assert(isNotSentNetworkError("network error: Couldn't connect to server"));

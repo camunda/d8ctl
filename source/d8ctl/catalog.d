@@ -51,7 +51,7 @@ Command toCommand(const ref ModelCommand c)
         r.params ~= ParamField(p.name, p.location, p.kind, p.required, p.doc, p.values.dup, p.defaultValue, p.example);
     with (c.idempotency)
         r.idempotency = IdempotencyKey(fields.dup, lookup, lookupParam, lookupMethod, lookupPath,
-            lookupParamInPath, lookupKind, lookupRootServer);
+            lookupParamInPath, lookupKind, lookupRootServer, nested.dup);
     return r;
 }
 
