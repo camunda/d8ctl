@@ -1,3 +1,17 @@
+## [0.16.1](https://github.com/camunda/d8ctl/compare/v0.16.0...v0.16.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* ignore unknown x-cli keys in runtime extension specs ([#59](https://github.com/camunda/d8ctl/issues/59)) ([89500de](https://github.com/camunda/d8ctl/commit/89500de8b72c92ef96e1fe47970306c8414ec130)), closes [#58](https://github.com/camunda/d8ctl/issues/58)
+
+# [0.16.0](https://github.com/camunda/d8ctl/compare/v0.15.0...v0.16.0) (2026-12-22)
+
+
+### Features
+
+* add d8 as a short alias for d8ctl ([#55](https://github.com/camunda/d8ctl/issues/55)) ([e223210](https://github.com/camunda/d8ctl/commit/e22321011dab2cbcf2431fda5e25dce7f7b1ba03)), closes [#5](https://github.com/camunda/d8ctl/issues/5)
+
 # [0.15.0](https://github.com/camunda/d8ctl/compare/v0.14.0...v0.15.0) (2026-12-17)
 
 

@@ -1261,14 +1261,109 @@ struct CliExt
     /// `table.columns` (d8ctl#44): dotted item paths and their headers (parallel).
     string[] tableColumns;
     string[] tableHeaders;
-    /// True when the operation carried an `x-cli` key at all.
+    /// True when `x-cli` is empty or holds a safety/naming key (it then
+    /// overrides the x-mcp operator default; unknown/display keys do not).
     bool present;
+}
+
+/**
+Runtime-extension compatibility for `x-cli` (#58). Pass one to `buildCatalog`
+when loading a runtime extension; `null` (build-time generation) stays strict.
+
+With it, an unknown `x-cli` key is ignored and a malformed display hint (such
+as `table`) is dropped, so one new server hint does not make a whole spec
+unusable. Keys that affect safety or naming (`command`, `aliases`, `audience`,
+`exclude`, `positional`, `mustUnderstand`) stay strict, an unknown key that
+looks like a typo of `audience` or `exclude` stays an error, and an operation
+whose `x-cli.mustUnderstand` names a key this d8ctl does not know is left out.
+*/
+struct CliCompat
+{
+    /// False (the default): strict, as at build time.
+    bool lenient;
+    /// Unknown keys seen (ignored), in first-seen order.
+    string[] unknownKeys;
+    /// Display hints dropped as malformed, as `key (operationId)`.
+    string[] droppedHints;
+    /// Operations left out by `mustUnderstand`, as `operationId (key, …)`.
+    string[] leftOut;
+
+    /// The stderr warnings for one install/update: empty when all was understood.
+    string[] warnings() const
+    {
+        string[] w;
+        if (unknownKeys.length)
+            w ~= "ignored unknown x-cli key" ~ (unknownKeys.length > 1 ? "s " : " ")
+                ~ quoteList(unknownKeys) ~ "; upgrade d8ctl to use them";
+        if (droppedHints.length)
+            w ~= "dropped malformed x-cli display hint" ~ (droppedHints.length > 1 ? "s " : " ")
+                ~ droppedHints.join(", ") ~ "; the commands still work";
+        if (leftOut.length)
+            w ~= "left out operation" ~ (leftOut.length > 1 ? "s " : " ") ~ leftOut.join(", ")
+                ~ ": x-cli.mustUnderstand names keys this d8ctl does not know; upgrade d8ctl";
+        return w;
+    }
+
+    /// A lenient collector, for runtime extensions.
+    static CliCompat runtime()
+    {
+        CliCompat c;
+        c.lenient = true;
+        return c;
+    }
+
+    private void unknown(string k)
+    {
+        if (!unknownKeys.canFind(k))
+            unknownKeys ~= k;
+    }
+}
+
+private string quoteList(const string[] xs)
+{
+    string[] q;
+    foreach (x; xs)
+        q ~= "'" ~ x ~ "'";
+    return q.join(", ");
+}
+
+/// `x-cli` keys that affect safety or naming: always strict.
+private immutable string[] CLI_SAFETY_KEYS = ["command", "aliases", "audience", "exclude",
+    "positional", "mustUnderstand"];
+/// `x-cli` display hints: only change presentation, droppable at runtime.
+private immutable string[] CLI_DISPLAY_KEYS = ["table"];
+
+/// True when the unknown key `k` closely resembles a safety key whose typo
+/// would publish a restricted or excluded command (`exlude`, `Audience`).
+bool isSafetyKeyTypo(string k)
+{
+    import std.algorithm.comparison : levenshteinDistance;
+
+    string norm(string s)
+    {
+        return s.toLower.replace("-", "").replace("_", "");
+    }
+
+    const n = norm(k);
+    foreach (target; ["audience", "exclude"])
+        if (levenshteinDistance(n, target) <= 2)
+            return true;
+    return false;
 }
 
 /// Read and validate `x-cli`; `where` qualifies errors with a JSON pointer.
 /// Unknown keys, a non-kebab or empty `command`, and non-string `positional`
-/// entries are SpecModelException (untrusted input must fail closed).
+/// entries are SpecModelException (untrusted input must fail closed). With
+/// `compat` (runtime extensions, #58) unknown keys and malformed display hints
+/// are recorded and ignored instead, except likely typos of the safety keys.
 CliExt parseCliExt(J vendorExtensions, string where)
+{
+    CliCompat strict;
+    return parseCliExt(vendorExtensions, where, strict, null);
+}
+
+/// ditto
+CliExt parseCliExt(J vendorExtensions, string where, ref CliCompat compat, string opId)
 {
     CliExt c;
     auto x = vendorExtensions.get("x-cli");
@@ -1276,12 +1371,14 @@ CliExt parseCliExt(J vendorExtensions, string where)
         return c;
     if (!x.isObj)
         throw new SpecModelException("x-cli must be an object", where ~ "/x-cli");
-    c.present = !keysOf(x).length;
+    string[] mustUnderstand;
+    // An empty `x-cli` is an explicit opt-out of the x-mcp operator default
+    // (the bundler's vectors); one holding only unknown or display keys is not,
+    // so a new display hint cannot make an operator-only operation public.
+    c.present = keysOf(x).length == 0;
     foreach (k; keysOf(x))
     {
-        // A display-only hint (`table`) says nothing about naming or audience:
-        // it must not switch off the x-mcp operator-only default (#44).
-        if (k != "table")
+        if (CLI_SAFETY_KEYS.canFind(k) && k != "mustUnderstand")
             c.present = true;
         switch (k)
         {
@@ -1323,15 +1420,52 @@ CliExt parseCliExt(J vendorExtensions, string where)
                 c.positional ~= p.text;
             }
             break;
+        case "mustUnderstand":
+            if (!x.fields[k].isArr)
+                throw new SpecModelException("x-cli.mustUnderstand must be an array of key names",
+                    where ~ "/x-cli/mustUnderstand");
+            foreach (i, p; itemsOf(x.fields[k]))
+            {
+                if (!p.isStr || !p.text.length)
+                    throw new SpecModelException("x-cli.mustUnderstand entries must be non-empty key names",
+                        where ~ "/x-cli/mustUnderstand/" ~ i.to!string);
+                mustUnderstand ~= p.text;
+            }
+            break;
         case "table":
-            parseTableHint(x.fields[k], where ~ "/x-cli/table", c);
+            // Display hint: only picks default table columns.
+            if (!x.fields[k].isObj)
+            {
+                if (!compat.lenient)
+                    throw new SpecModelException("x-cli.table must be an object", where ~ "/x-cli/table");
+                compat.droppedHints ~= "'table' (" ~ (opId.length ? opId : where) ~ ")";
+            }
+            else
+                parseTableHint(x.fields[k], where ~ "/x-cli/table", c);
             break;
         default:
-            throw new SpecModelException("unknown x-cli key '" ~ k ~ "'", where ~ "/x-cli/" ~ pointerEscape(k));
+            if (!compat.lenient || isSafetyKeyTypo(k))
+                throw new SpecModelException("unknown x-cli key '" ~ k ~ "'"
+                    ~ (isSafetyKeyTypo(k) ? " (a typo of 'audience' or 'exclude'?)" : ""),
+                    where ~ "/x-cli/" ~ pointerEscape(k));
+            compat.unknown(k);
+            break;
         }
     }
     if (c.aliases.length && !c.command.length)
         throw new SpecModelException("x-cli.aliases requires x-cli.command", where ~ "/x-cli/aliases");
+    string[] missing;
+    foreach (m; mustUnderstand)
+        if (!CLI_SAFETY_KEYS.canFind(m) && !CLI_DISPLAY_KEYS.canFind(m) && !missing.canFind(m))
+            missing ~= m;
+    if (missing.length)
+    {
+        if (!compat.lenient)
+            throw new SpecModelException("x-cli.mustUnderstand names unknown key"
+                ~ (missing.length > 1 ? "s " : " ") ~ quoteList(missing), where ~ "/x-cli/mustUnderstand");
+        compat.leftOut ~= (opId.length ? opId : where) ~ " (" ~ quoteList(missing) ~ ")";
+        c.exclude = true;
+    }
     return c;
 }
 
@@ -1803,6 +1937,13 @@ shadows a derived command throws.
 */
 CliNaming[] computeCliNaming(NamingInput[] ops)
 {
+    CliCompat strict;
+    return computeCliNaming(ops, strict);
+}
+
+/// ditto
+CliNaming[] computeCliNaming(NamingInput[] ops, ref CliCompat compat)
+{
     import std.algorithm.sorting : sort;
 
     auto out_ = new CliNaming[ops.length];
@@ -1812,7 +1953,7 @@ CliNaming[] computeCliNaming(NamingInput[] ops)
     foreach (i, ref op; ops)
     {
         const where = pointerOf(op.path, op.method);
-        auto x = parseCliExt(op.vendorExtensions, where);
+        auto x = parseCliExt(op.vendorExtensions, where, compat, op.operationId);
         auto n = &out_[i];
         if (x.exclude || !isCliMethod(op.method))
         {
@@ -1895,6 +2036,13 @@ operator-only, `exclude: true` drops it.
 */
 Catalog buildCatalog(Spec spec, string ns = "cluster")
 {
+    CliCompat strict;
+    return buildCatalog(spec, ns, strict);
+}
+
+/// ditto, with runtime-extension compatibility (#58).
+Catalog buildCatalog(Spec spec, string ns, ref CliCompat compat)
+{
     Catalog cat;
     cat.specHash = spec.meta.get("specHash").orS("");
     const fromMetadata = spec.meta.has("operations");
@@ -1904,7 +2052,7 @@ Catalog buildCatalog(Spec spec, string ns = "cluster")
     {
         ops ~= fromMetadata ? fromMeta(spec, raw, i) : fromPaths(spec, raw);
         if (fromMetadata)
-            names ~= metadataNaming(raw, ops[$ - 1]);
+            names ~= metadataNaming(raw, ops[$ - 1], compat);
     }
     if (!fromMetadata)
     {
@@ -1912,7 +2060,7 @@ Catalog buildCatalog(Spec spec, string ns = "cluster")
         foreach (ref op; ops)
             ins ~= NamingInput(op.operationId, op.method, op.path, op.pathParams,
                 op.requiredQuery ~ op.optionalQuery, null, false, op.vendorExtensions);
-        names = computeCliNaming(ins);
+        names = computeCliNaming(ins, compat);
     }
     foreach (i, ref op; ops)
     {
@@ -1967,7 +2115,7 @@ Catalog buildCatalog(Spec spec, string ns = "cluster")
 /// The bundler's `cli` naming for one metadata operation. `cli: null` means
 /// no command; a missing `cli` is metadata from before camunda-schema-bundler
 /// 2.6.0 and fails rather than silently deriving other names.
-private CliNaming metadataNaming(J raw, ref OpInfo op)
+private CliNaming metadataNaming(J raw, ref OpInfo op, ref CliCompat compat)
 {
     const where = pointerOf(op.path, op.method);
     if (!raw.has("cli"))
@@ -2027,7 +2175,7 @@ private CliNaming metadataNaming(J raw, ref OpInfo op)
     n.positional = words(j.get("positional"), "positional");
     // Explicit (word-for-word) paths are what x-cli.command authored; derived
     // names keep d8ctl's resource/verb lookup in either order.
-    auto x = parseCliExt(op.vendorExtensions, where);
+    auto x = parseCliExt(op.vendorExtensions, where, compat, op.operationId);
     n.explicit = x.command.length > 0;
     n.explicitPositional = x.positional.length > 0;
     return n;
@@ -2152,8 +2300,15 @@ bool isMcpExcluded(J vendorExtensions)
 /// Parse `specJson` (and optional `metaJson`) and build the command model.
 Catalog buildCatalog(string specJson, string metaJson = null, string ns = "cluster")
 {
+    CliCompat strict;
+    return buildCatalog(specJson, metaJson, ns, strict);
+}
+
+/// ditto, with runtime-extension compatibility (#58).
+Catalog buildCatalog(string specJson, string metaJson, string ns, ref CliCompat compat)
+{
     auto spec = new Spec(parseJson(specJson), metaJson is null ? null : parseJson(metaJson));
-    return buildCatalog(spec, ns);
+    return buildCatalog(spec, ns, compat);
 }
 
 private string dString(string v) { return jsonQuote(v, false); }
@@ -3271,4 +3426,88 @@ unittest
            "cli": {"resource": "why", "verb": "show", "command": ["why", "show"], "aliases": [],
                    "audience": "public", "positional": []}}]}`);
     assert(cat.commands.length == 1 && cat.commands[0].paths == [["why", "show"]]);
+}
+
+/// Runtime-extension compatibility (#58): unknown keys and malformed display
+/// hints are ignored with a warning; safety keys, their typos and
+/// `mustUnderstand` stay strict; build-time (no CliCompat) stays strict.
+unittest
+{
+    import std.exception : assertThrown, collectException;
+
+    static CliCompat lenient() { return CliCompat.runtime; }
+    Catalog buildLenient(string spec, string meta, string ns, CliCompat c)
+    {
+        return d8ctl.specmodel.buildCatalog(spec, meta, ns, c);
+    }
+
+    enum unknownKey = `{"paths": {
+      "/a": {"get": {"operationId": "getA", "x-cli": {"command": ["a", "show"], "sparkle": 1,
+        "table": {"columns": ["id"]}}, "responses": {}}},
+      "/b": {"get": {"operationId": "getB", "x-cli": {"glitter": true}, "responses": {}}}}}`;
+    // Build time: an unknown key is an error.
+    assertThrown!SpecModelException(buildCatalog(unknownKey));
+    // Runtime: ignored, everything else loads, one warning names the keys.
+    auto compat = CliCompat.runtime;
+    auto cat = buildCatalog(unknownKey, null, "x", compat);
+    assert(cat.commands.length == 2);
+    assert(cat.commands[0].paths == [["a", "show"]]);
+    assert(compat.unknownKeys == ["sparkle", "glitter"], compat.unknownKeys.join(","));
+    auto w = compat.warnings;
+    assert(w.length == 1 && w[0].indexOf("'sparkle', 'glitter'") >= 0
+        && w[0].indexOf("upgrade d8ctl") >= 0, w.join("|"));
+    // A fully understood spec warns about nothing.
+    auto clean = CliCompat.runtime;
+    buildCatalog(`{"paths": {"/a": {"get": {"operationId": "getA",
+        "x-cli": {"table": {"columns": ["id"]}}, "responses": {}}}}}`, null, "x", clean);
+    assert(!clean.warnings.length);
+
+    // An unknown or display-only x-cli does not lift x-mcp's operator default.
+    foreach (xcli; [`{"sparkle": 1}`, `{"table": {"columns": ["id"]}}`, `{"table": 3}`])
+    {
+        auto op = buildLenient(`{"paths": {"/a": {"get": {"operationId": "getA", "x-cli": ` ~ xcli
+            ~ `, "x-mcp": {"exclude": true}, "responses": {}}}}}`, null, "x", lenient);
+        assert(op.commands.length == 1 && op.commands[0].operatorOnly, xcli);
+    }
+
+    // Malformed display hint: strict at build time, dropped at runtime.
+    enum badTable = `{"paths": {"/a": {"get": {"operationId": "getA", "x-cli": {"table": "id,name"},
+        "responses": {}}}}}`;
+    assertThrown!SpecModelException(buildCatalog(badTable));
+    auto dropped = CliCompat.runtime;
+    assert(buildCatalog(badTable, null, "x", dropped).commands.length == 1);
+    assert(dropped.warnings.length == 1 && dropped.warnings[0].indexOf("getA") >= 0, dropped.warnings.join("|"));
+
+    // Safety and naming keys stay strict even at runtime.
+    foreach (xcli; [`{"audience": "operater"}`, `{"audience": 1}`, `{"exclude": "yes"}`,
+        `{"command": "a show"}`, `{"aliases": [["x"]]}`, `{"positional": "id"}`,
+        `{"mustUnderstand": "colour"}`, `{"mustUnderstand": [1]}`])
+        assertThrown!SpecModelException(buildLenient(`{"paths": {"/a": {"get": {"operationId": "getA",
+            "x-cli": ` ~ xcli ~ `, "responses": {}}}}}`, null, "x", lenient), xcli);
+
+    // Likely typos of audience/exclude are errors, never silently ignored.
+    foreach (typo; ["exlude", "excludes", "Exclude", "audiance", "audeince", "x_clude", "audience_"])
+    {
+        assert(isSafetyKeyTypo(typo), typo);
+        auto e = collectException!SpecModelException(buildLenient(`{"paths": {"/a": {"get":
+            {"operationId": "getA", "x-cli": {"` ~ typo ~ `": true}, "responses": {}}}}}`,
+            null, "x", lenient));
+        assert(e !is null && e.msg.indexOf("typo") >= 0, typo);
+    }
+    foreach (fine; ["table", "sparkle", "colour", "summary", "group"])
+        assert(!isSafetyKeyTypo(fine), fine);
+
+    // mustUnderstand: an unknown required key leaves out that operation only.
+    enum must = `{"paths": {
+      "/a": {"get": {"operationId": "getA", "x-cli": {"mustUnderstand": ["tenantGuard"],
+        "tenantGuard": "strict"}, "responses": {}}},
+      "/b": {"get": {"operationId": "getB", "x-cli": {"mustUnderstand": ["audience", "table"],
+        "audience": "operator"}, "responses": {}}}}}`;
+    assertThrown!SpecModelException(buildCatalog(must));
+    auto mc = CliCompat.runtime;
+    auto mcat = buildCatalog(must, null, "x", mc);
+    assert(mcat.commands.length == 1 && mcat.commands[0].operationId == "getB");
+    assert(mcat.commands[0].operatorOnly);
+    assert(mc.leftOut == ["getA ('tenantGuard')"], mc.leftOut.join(","));
+    assert(mc.warnings.length == 2, mc.warnings.join("|")); // ignored key + left out
 }
