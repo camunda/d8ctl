@@ -49,6 +49,8 @@ Command toCommand(const ref ModelCommand c)
         r.variants ~= BodyVariant(v.name, v.required.dup);
     foreach (p; c.params)
         r.params ~= ParamField(p.name, p.location, p.kind, p.required, p.doc, p.values.dup, p.defaultValue, p.example);
+    r.tableColumns = c.tableColumns.dup;
+    r.tableHeaders = c.tableHeaders.dup;
     return r;
 }
 

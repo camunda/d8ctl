@@ -30,7 +30,7 @@ string substitutePath(string path, const string[] names, const string[] values)
 }
 
 string invoke(Transport client, const ref Result r, string headersJson = null, string baseUrl = null,
-    bool pretty = true, RetryStats stats = null)
+    bool pretty = true, RetryStats stats = null, size_t tableWidth = 0)
 {
     auto c = r.command;
     if (c is null) throw new UsageException("no command");
@@ -127,6 +127,20 @@ string invoke(Transport client, const ref Result r, string headersJson = null, s
         validateFields(c, r.flags.fields);
     }
 
+    // --output=table (#44): JSON responses only; --columns is checked against
+    // the item schema up front, like --fields.
+    if (r.flags.columns.length && !r.flags.table)
+        throw new UsageException("--columns needs --output=table.");
+    if (r.flags.table)
+    {
+        if (c.kind != "json")
+            throw new UsageException("--output=table does not apply to " ~ c.operationId
+                ~ " (its response is " ~ c.kind ~ ", not JSON).");
+        import d8ctl.output : validateColumns;
+
+        validateColumns(c, r.flags.columns);
+    }
+
     if (r.flags.dryRun)
         return formatDryRun(c, path, query, body_, headersJson, baseUrl, r.flags.fields);
 
@@ -150,6 +164,13 @@ string invoke(Transport client, const ref Result r, string headersJson = null, s
     // --fields, which trims it client-side to the schema's names (#21).
     import d8ctl.output : formatJson, selectFields;
     auto out_ = r.flags.fields.length ? selectFields(payload, r.flags.fields, c) : payload;
+    if (r.flags.table)
+    {
+        import d8ctl.output : renderTable;
+        import std.string : chomp;
+
+        return renderTable(out_, c, r.flags.columns, tableWidth).chomp;
+    }
     return formatJson(out_, pretty);
 }
 

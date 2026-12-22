@@ -13,7 +13,7 @@ import d8ctl.help;
 import d8ctl.parse;
 import d8ctl.output;
 import d8ctl.profiles;
-import d8ctl.safeio : isTerminal, stdErr, stdOut;
+import d8ctl.safeio : isTerminal, stdErr, stdOut, terminalColumns;
 
 int run(string[] args)
 {
@@ -144,7 +144,7 @@ int run(string[] args, Dirs dirs)
             // Transport.fromEnv still sends them — show them either way.
             auto previewHeaders = conn.overrides.get(headersKey,
                 environment.get(headersKey, null));
-            writeResult(invoke(client, r, previewHeaders, null, prettyJson(r), stats));
+            writeResult(invoke(client, r, previewHeaders, null, prettyJson(r), stats, terminalColumns(stdOut)));
             return 0;
         }
         catch (Exception e)
@@ -430,7 +430,7 @@ private int invokeExtension(Dirs dirs, const ref Sources sources, const ref Resu
     auto client = countedTransport(overrides, stats, (string[string] o) => extensionTransport(o));
     client.userAgent = "d8ctl/" ~ cliVersion;
     auto previewHeaders = overrides.get(headersKey, null);
-    writeResult(invoke(client, r, previewHeaders, base, prettyJson(r), stats));
+    writeResult(invoke(client, r, previewHeaders, base, prettyJson(r), stats, terminalColumns(stdOut)));
     return 0;
 }
 

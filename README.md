@@ -130,13 +130,30 @@ d8ctl is built for agents and scripts, so its output is a contract (#16):
   ```sh
   d8ctl cluster process-instances search --filter='{"state":"ACTIVE"}' --fields=processInstanceKey,startDate
   ```
+- **`--output=table`** prints a JSON response as an aligned table on stdout
+  instead of JSON (JSON stays the default). Rows are a top-level array, the
+  items of an `items`-style envelope (`page` and other fields are not shown),
+  or the response object as one row. Columns are `--columns=a,b.c` (dotted
+  item paths, checked against the item schema before the request is sent),
+  else the operation's `x-cli.table.columns` hint, else the first six scalar
+  item fields. Lines are cut to the terminal width (`…`); piped output is not
+  cut. Cells: strings bare, null empty, objects and arrays as compact JSON.
+  Errors keep their usual format. Spec authors set the columns per operation:
+
+  ```json
+  "x-cli": {"table": {"columns": ["key", {"path": "spec.name", "header": "NAME"}]}}
+  ```
+
+  ```sh
+  d8ctl cluster process-instances search --output=table --columns=processInstanceKey,state,processDefinitionId
+  ```
 - **`--help --json`** describes commands as JSON. On a command, it gives the
   invocation, operation, positional arguments, flags (query and body, with
   type and required), whether `--body` is accepted, and the output kind. On a
   namespace, resource or the root, it lists command summaries
   (`d8ctl --help --json` lists them all).
 
-`--pretty`, `--compact`, `--output` and `--json` are reserved global flags.
+`--pretty`, `--compact`, `--output`, `--columns` and `--json` are reserved global flags.
 
 ## Runtime extensions
 

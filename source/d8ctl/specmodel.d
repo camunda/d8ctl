@@ -138,6 +138,11 @@ struct ModelCommand
     /// item fields); `multi` targets carry the array names, each with its
     /// items' fields as children.
     ModelResponseField[] responseFields;
+    /// `x-cli.table.columns` (d8ctl#44): dotted item paths for `--output=table`,
+    /// and their headers (parallel; an empty header means the path itself).
+    /// Empty = the first scalar item fields.
+    string[] tableColumns;
+    string[] tableHeaders;
 }
 
 /// The command model of a whole spec.
@@ -1156,6 +1161,9 @@ struct CliExt
     bool exclude;
     /// Positional argument names, overriding path-parameter order.
     string[] positional;
+    /// `table.columns` (d8ctl#44): dotted item paths and their headers (parallel).
+    string[] tableColumns;
+    string[] tableHeaders;
     /// True when the operation carried an `x-cli` key at all.
     bool present;
 }
@@ -1214,6 +1222,9 @@ CliExt parseCliExt(J vendorExtensions, string where)
                 c.positional ~= p.text;
             }
             break;
+        case "table":
+            parseTableHint(x.fields[k], where ~ "/x-cli/table", c);
+            break;
         default:
             throw new SpecModelException("unknown x-cli key '" ~ k ~ "'", where ~ "/x-cli/" ~ pointerEscape(k));
         }
@@ -1221,6 +1232,52 @@ CliExt parseCliExt(J vendorExtensions, string where)
     if (c.aliases.length && !c.command.length)
         throw new SpecModelException("x-cli.aliases requires x-cli.command", where ~ "/x-cli/aliases");
     return c;
+}
+
+/// `x-cli.table` (d8ctl#44): `{"columns": [path | {"path", "header"?}, ...]}`.
+/// Paths are dotted item field names; anything else fails closed.
+private void parseTableHint(J t, string where, ref CliExt c)
+{
+    if (!t.isObj)
+        throw new SpecModelException("x-cli.table must be an object", where);
+    foreach (k; keysOf(t))
+        if (k != "columns")
+            throw new SpecModelException("unknown x-cli.table key '" ~ k ~ "'", where ~ "/" ~ pointerEscape(k));
+    auto cols = t.get("columns");
+    if (cols is null || !cols.isArr || !itemsOf(cols).length)
+        throw new SpecModelException("x-cli.table.columns must be a non-empty array", where ~ "/columns");
+    foreach (i, col; itemsOf(cols))
+    {
+        const at = where ~ "/columns/" ~ i.to!string;
+        string path, header;
+        if (col.isStr)
+            path = col.text;
+        else if (col.isObj)
+        {
+            foreach (k; keysOf(col))
+                if (k != "path" && k != "header")
+                    throw new SpecModelException("unknown x-cli.table column key '" ~ k ~ "'",
+                        at ~ "/" ~ pointerEscape(k));
+            auto p = col.get("path");
+            if (p is null || !p.isStr)
+                throw new SpecModelException("x-cli.table column needs a string path", at ~ "/path");
+            path = p.text;
+            if (auto h = col.get("header"))
+            {
+                if (!h.isStr)
+                    throw new SpecModelException("x-cli.table column header must be a string", at ~ "/header");
+                header = h.text;
+            }
+        }
+        else
+            throw new SpecModelException("x-cli.table column must be a path or {path, header}", at);
+        import std.algorithm : any, splitter;
+
+        if (!path.length || path.splitter('.').any!(s => !s.length))
+            throw new SpecModelException("x-cli.table column path '" ~ path ~ "' is not a dotted field path", at);
+        c.tableColumns ~= path;
+        c.tableHeaders ~= header;
+    }
 }
 
 /// A non-empty JSON array of kebab-case words. A string (the pre-ADR-0068
@@ -1678,6 +1735,11 @@ Catalog buildCatalog(Spec spec, string ns = "cluster")
         c.positional = n.explicitPositional ? n.positional : null;
         c.paths = n.explicit ? [n.command] ~ n.aliases : null;
         responseModel(spec, op, c.responseTarget, c.selection, c.responseFields);
+        {
+            auto hint = parseCliExt(op.vendorExtensions, where);
+            c.tableColumns = hint.tableColumns;
+            c.tableHeaders = hint.tableHeaders;
+        }
         if (c.positional.length)
         {
             string[] fields;
@@ -1967,7 +2029,8 @@ string renderCatalogModule(const ref Catalog cat, string generator)
                 c.rootServer ? "true" : "false", c.operatorOnly ? "true" : "false",
                 dStringArray(c.positional), dPaths(c.paths),
                 dString(c.responseTarget), dString(c.selection), dResponseFields(c.responseFields),
-                dVariants(c.variants), dParams(c.params)])
+                dVariants(c.variants), dParams(c.params),
+                dStringArray(c.tableColumns), dStringArray(c.tableHeaders)])
             rows.put("        " ~ v ~ ",\n");
         rows.put("    ),");
     }
@@ -2060,6 +2123,10 @@ struct Command
     BodyVariant[] variants;
     /// Typed path + query parameters (d8ctl#39), in spec order.
     ParamField[] params;
+    /// ` ~ "`x-cli.table.columns`" ~ ` (d8ctl#44): dotted item paths for ` ~ "`--output=table`" ~ `.
+    string[] tableColumns;
+    /// Their headers (parallel; empty = the path itself).
+    string[] tableHeaders;
 }
 
 /// A path or query parameter (d8ctl#39). ` ~ "`location`" ~ ` is ` ~ "`path` or `query`" ~ `;

@@ -809,3 +809,291 @@ unittest
     auto once = Failure(ErrorKind.network, "x");
     assert(("attempts" in parseJSON(errorJson(once))["error"].objectNoRef) is null);
 }
+
+// ---- --output=table (#44) ----
+
+/// Columns shown when neither `--columns` nor `x-cli.table` names them.
+enum defaultTableColumns = 6;
+
+/// The item fields of the rows `--output=table` renders: the array's items
+/// (`array`), the selected array property's items (`items`), or the object
+/// itself (`object`). Empty when the schema does not describe them.
+private const(ResponseField)[] tableItemFields(const(Command)* c)
+{
+    if (c.responseTarget == "array" || c.responseTarget == "object")
+        return c.responseFields;
+    if (c.responseTarget == "items")
+        if (auto f = findResponseField(c, c.selection))
+            return f.children;
+    return null;
+}
+
+private bool isScalarKind(string kind)
+{
+    return kind == "string" || kind == "integer" || kind == "number" || kind == "boolean";
+}
+
+/// The rows of `payload`: a top-level array, the command's selected array
+/// property, an `items` array, the only array of objects of an envelope, or
+/// else the response itself as a single row.
+JSONValue[] tableRows(const JSONValue payload, const(Command)* c)
+{
+    if (payload.type == JSONType.array)
+        return payload.arrayNoRef.dup;
+    if (payload.type != JSONType.object)
+        return [payload];
+    const obj = payload.objectNoRef;
+    foreach (name; [c is null ? "" : c.selection, "items"])
+        if (name.length)
+            if (auto p = name in obj)
+                if (p.type == JSONType.array)
+                    return p.arrayNoRef.dup;
+    const(JSONValue)[] only;
+    size_t arrays;
+    foreach (_, v; obj)
+        if (v.type == JSONType.array && v.arrayNoRef.length && v.arrayNoRef[0].type == JSONType.object)
+        {
+            arrays++;
+            only = v.arrayNoRef;
+        }
+    if (arrays == 1)
+        return only.dup;
+    return [payload];
+}
+
+/// The default columns: the spec's `x-cli.table.columns`, else the first
+/// `defaultTableColumns` scalar item fields of the schema, else of the first row.
+string[] tableColumns(const(Command)* c, const JSONValue[] rows)
+{
+    if (c !is null && c.tableColumns.length)
+        return c.tableColumns.dup;
+    string[] cols;
+    if (c !is null)
+        foreach (f; tableItemFields(c))
+            if (isScalarKind(f.kind) && cols.length < defaultTableColumns)
+                cols ~= f.name;
+    if (cols.length)
+        return cols;
+    if (rows.length && rows[0].type == JSONType.object)
+    {
+        import std.algorithm.sorting : sort;
+
+        auto keys = rows[0].objectNoRef.keys;
+        sort(keys);
+        foreach (k; keys)
+        {
+            const t = rows[0].objectNoRef[k].type;
+            if (t != JSONType.object && t != JSONType.array && cols.length < defaultTableColumns)
+                cols ~= k;
+        }
+    }
+    if (!cols.length)
+        cols = ["value"];
+    return cols;
+}
+
+/// Validate `--columns` against the item schema, when the schema has one
+/// (#44): a typo is a usage error, not a silently empty column.
+void validateColumns(const(Command)* c, const string[] columns)
+{
+    import std.array : join;
+
+    auto fields = tableItemFields(c);
+    if (!fields.length)
+        return;
+    foreach (sel; columns)
+    {
+        string rest;
+        auto f = matchHead(fields, sel, rest);
+        bool ok = f !is null;
+        const(ResponseField)[] sub = ok ? f.children : null;
+        while (ok && rest.length)
+        {
+            string next;
+            auto g = matchHead(sub, rest, next);
+            ok = g !is null;
+            if (ok) sub = g.children;
+            rest = next;
+        }
+        if (!ok)
+        {
+            string[] valid;
+            collectPaths(fields, null, valid);
+            throw new FieldsException("unknown column '" ~ sel ~ "'. Valid --columns for "
+                ~ c.operationId ~ ": " ~ valid.join(", "));
+        }
+    }
+}
+
+/// The value at dotted `path` of `row`, as cell text: strings bare, null and
+/// missing empty, objects and arrays as compact JSON. Declared property names
+/// containing dots win over nesting.
+string tableCell(const JSONValue row, string path)
+{
+    import std.string : indexOf;
+
+    if (path == "value" && row.type != JSONType.object)
+        return cellText(row);
+    if (row.type != JSONType.object)
+        return "";
+    if (auto p = path in row.objectNoRef)
+        return cellText(*p);
+    // Longest declared prefix first.
+    for (ptrdiff_t dot = path.length - 1; dot > 0; dot--)
+    {
+        if (path[dot] != '.')
+            continue;
+        if (auto p = path[0 .. dot] in row.objectNoRef)
+            return tableCell(*p, path[dot + 1 .. $]);
+    }
+    return "";
+}
+
+private string cellText(const JSONValue v)
+{
+    import std.array : appender;
+
+    if (v.type == JSONType.null_)
+        return "";
+    const s = v.type == JSONType.string ? v.str : formatJson(v, false);
+    // One row per line: control characters become spaces.
+    auto o = appender!string;
+    foreach (dchar ch; s)
+        o.put(ch < 0x20 || ch == 0x7f ? ' ' : ch);
+    return o[];
+}
+
+private size_t displayWidth(string s)
+{
+    import std.range.primitives : walkLength;
+
+    return s.walkLength;
+}
+
+/// Cut `s` to `width` code points, ending in `…` when cut.
+private string clip(string s, size_t width)
+{
+    import std.utf : toUTFindex;
+
+    if (displayWidth(s) <= width)
+        return s;
+    if (width == 0)
+        return "";
+    return s[0 .. toUTFindex(s, width - 1)] ~ "…";
+}
+
+/// Render `payload` as an aligned table (#44): one header line, one line per
+/// row, columns separated by two spaces. `columns` overrides the default
+/// columns; `width` > 0 truncates each line to it (0: no limit, e.g. a pipe).
+string renderTable(const JSONValue payload, const(Command)* c, const string[] columns, size_t width)
+{
+    import std.algorithm.comparison : max;
+    import std.array : appender;
+    import std.string : stripRight, toUpper;
+    import std.range : repeat;
+    import std.conv : to;
+
+    auto rows = tableRows(payload, c);
+    string[] cols = columns.length ? columns.dup : tableColumns(c, rows);
+    string[] heads;
+    foreach (i, col; cols)
+    {
+        string h;
+        if (!columns.length && c !is null && i < c.tableHeaders.length)
+            h = c.tableHeaders[i];
+        heads ~= h.length ? h : col.toUpper;
+    }
+    string[][] cells;
+    foreach (row; rows)
+    {
+        string[] line;
+        foreach (col; cols)
+            line ~= tableCell(row, col);
+        cells ~= line;
+    }
+    auto w = new size_t[cols.length];
+    foreach (i, h; heads)
+        w[i] = displayWidth(h);
+    foreach (line; cells)
+        foreach (i, s; line)
+            w[i] = max(w[i], displayWidth(s));
+
+    auto o = appender!string;
+    void emit(const string[] line)
+    {
+        auto l = appender!string;
+        foreach (i, s; line)
+        {
+            l.put(s);
+            if (i + 1 < line.length)
+                l.put(' '.repeat(w[i] - displayWidth(s) + 2).to!string);
+        }
+        auto text = l[].stripRight;
+        o.put(width ? clip(text, width) : text);
+        o.put('\n');
+    }
+    emit(heads);
+    foreach (line; cells)
+        emit(line);
+    return o[];
+}
+
+unittest
+{
+    import d8ctl.specmodel : buildCatalog;
+    import d8ctl.catalog : toCommand;
+
+    auto cat = buildCatalog(`{"paths": {
+      "/s": {"post": {"operationId": "searchThings",
+        "responses": {"200": {"description": "ok", "content": {"application/json":
+          {"schema": {"type": "object", "properties": {
+            "page": {"type": "object", "properties": {"totalItems": {"type": "integer"}}},
+            "items": {"type": "array", "items": {"type": "object", "properties": {
+              "key": {"type": "string"}, "tags": {"type": "array", "items": {"type": "string"}},
+              "state": {"type": "string"},
+              "spec": {"type": "object", "properties": {"name": {"type": "string"}}}}}}}}}}}}}},
+      "/h": {"get": {"operationId": "listHinted",
+        "x-cli": {"table": {"columns": ["spec.name", {"path": "key", "header": "ID"}]}},
+        "responses": {"200": {"description": "ok", "content": {"application/json":
+          {"schema": {"type": "array", "items": {"type": "object", "properties": {
+            "key": {"type": "string"},
+            "spec": {"type": "object", "properties": {"name": {"type": "string"}}}}}}}}}}}}}}`, null, "x");
+    auto s = new Command;
+    *s = toCommand(cat.commands[0]);
+    auto h = new Command;
+    *h = toCommand(cat.commands[1]);
+    assert(h.tableColumns == ["spec.name", "key"] && h.tableHeaders == ["", "ID"]);
+
+    // items envelope; default = first scalar item fields (schema order).
+    auto env = parseJSON(`{"page":{"totalItems":2},"items":[
+        {"key":"1","state":"ACTIVE","spec":{"name":"a"}},
+        {"key":"22","state":null,"spec":{"name":"line\nbreak"}}]}`);
+    assert(renderTable(env, s, null, 0) == "KEY  STATE\n1    ACTIVE\n22\n", renderTable(env, s, null, 0));
+    // --columns: dotted paths, missing cells empty, nested values sanitized.
+    assert(renderTable(env, s, ["spec.name", "key"], 0)
+        == "SPEC.NAME   KEY\na           1\nline break  22\n", renderTable(env, s, ["spec.name", "key"], 0));
+    // Truncated to the terminal width.
+    assert(renderTable(env, s, ["spec.name", "key"], 6) == "SPEC.…\na    …\nline …\n",
+        renderTable(env, s, ["spec.name", "key"], 6));
+
+    // x-cli.table hint on a top-level array, with a header override.
+    auto arr = parseJSON(`[{"key":"k1","spec":{"name":"n1"}}]`);
+    assert(renderTable(arr, h, null, 0) == "SPEC.NAME  ID\nn1         k1\n", renderTable(arr, h, null, 0));
+    // --columns beats the hint and uses path headers.
+    assert(renderTable(arr, h, ["key"], 0) == "KEY\nk1\n");
+
+    // Empty list: header only.
+    assert(renderTable(parseJSON(`{"items":[]}`), s, null, 0) == "KEY  STATE\n");
+
+    // No schema: first scalar keys of the first row, a single object as one row.
+    assert(renderTable(parseJSON(`{"b":1,"a":"x","o":{}}`), null, null, 0) == "A  B\nx  1\n");
+    assert(renderTable(parseJSON(`[1, "two"]`), null, null, 0) == "VALUE\n1\ntwo\n");
+
+    // Column validation against the item schema.
+    validateColumns(s, ["key", "spec.name"]);
+    import std.exception : assertThrown;
+
+    assertThrown!FieldsException(validateColumns(s, ["nope"]));
+    assertThrown!FieldsException(validateColumns(s, ["key.x"]));
+    assertThrown!FieldsException(validateColumns(s, ["spec.zzz"]));
+}
