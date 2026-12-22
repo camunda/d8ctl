@@ -134,10 +134,14 @@ d8ctl is built for agents and scripts, so its output is a contract (#16):
   instead of JSON (JSON stays the default). Rows are a top-level array, the
   items of an `items`-style envelope (`page` and other fields are not shown),
   or the response object as one row. Columns are `--columns=a,b.c` (dotted
-  item paths, checked against the item schema before the request is sent),
+  item paths, checked against the item schema before the request is sent;
+  a path may not reach inside an array, which shows as one JSON cell),
   else the operation's `x-cli.table.columns` hint, else the first six scalar
   item fields. Lines are cut to the terminal width (`…`); piped output is not
   cut. Cells: strings bare, null empty, objects and arrays as compact JSON.
+  Wide characters count two columns. `--fields` does not combine with it
+  (use `--columns`). When an operation has its own `columns` request input,
+  `--columns=` sets that input; use `--table-columns=` for the table.
   Errors keep their usual format. Spec authors set the columns per operation:
 
   ```json

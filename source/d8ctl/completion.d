@@ -408,8 +408,19 @@ private Cand[] flagsFor(string[] prev, string[] pos, Dirs dirs)
             out_ ~= Cand("--body=", "The JSON body (merged with field flags)");
         if (c.responseTarget.length)
             out_ ~= Cand("--fields=", "Select response fields: a,b.c");
-        if (c.kind == "json")
-            out_ ~= Cand("--columns=", "Table columns for --output=table: a,b.c");
+        if (c.kind == "json" || c.kind == "text")
+        {
+            import std.algorithm.searching : canFind;
+
+            // A request input named `columns` owns --columns (#44).
+            bool taken = c.pathParams.canFind("columns") || c.requiredQuery.canFind("columns")
+                || c.optionalQuery.canFind("columns");
+            foreach (f; c.bodyFields)
+                taken = taken || f.name == "columns";
+            if (!taken)
+                out_ ~= Cand("--columns=", "Table columns for --output=table: a,b.c");
+            out_ ~= Cand("--table-columns=", "Table columns for --output=table (never a request input)");
+        }
     }
     out_ ~= globalFlags.dup;
     out_ ~= configSwitches();
@@ -458,7 +469,7 @@ private Cand[] flagValues(string name, string[] prev, Dirs dirs, bool spaceForm)
     auto c = commandOf(prev, dirs);
     if (c is null)
         return null;
-    if (name == "fields" || name == "columns")
+    if (name == "fields" || name == "columns" || name == "table-columns")
         return null; // comma lists: left to the user (see `--help`)
     foreach (ref p; c.params)
         if (p.name == name && p.location == "query")

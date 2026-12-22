@@ -64,6 +64,23 @@ string invoke(Transport client, const ref Result r, string headersJson = null, s
     string[string] named;
     foreach (k, v; r.flags.named)
         named[k] = v;
+
+    // --columns (#44) is a table option unless the operation declares a
+    // request input named `columns`: then the request input wins, so adding
+    // table output never breaks an existing operation; --table-columns is the
+    // spelling that never collides.
+    string[] columns = r.flags.tableColumns.dup;
+    if (r.flags.columnsRaw !is null)
+    {
+        if (declaresInput(c, "columns"))
+        {
+            if ("columns" in named)
+                throw new UsageException("'columns' was given twice.");
+            named["columns"] = r.flags.columnsRaw;
+        }
+        else
+            columns ~= splitColumns(r.flags.columnsRaw);
+    }
     string[] pathNames, pathValues;
     foreach (i, p; posNames[0 .. r.positionals.length])
     {
@@ -127,18 +144,23 @@ string invoke(Transport client, const ref Result r, string headersJson = null, s
         validateFields(c, r.flags.fields);
     }
 
-    // --output=table (#44): JSON responses only; --columns is checked against
-    // the item schema up front, like --fields.
-    if (r.flags.columns.length && !r.flags.table)
+    // --output=table (#44): JSON responses only (a schema-free `text`
+    // response is parsed as JSON at render time); --columns is checked
+    // against the item schema up front, like --fields.
+    if (columns.length && !r.flags.table)
         throw new UsageException("--columns needs --output=table.");
     if (r.flags.table)
     {
-        if (c.kind != "json")
+        if (c.kind != "json" && c.kind != "text")
             throw new UsageException("--output=table does not apply to " ~ c.operationId
                 ~ " (its response is " ~ c.kind ~ ", not JSON).");
+        // --fields trims the response before rendering, so it could drop the
+        // very values the table shows: --columns is the table's selection.
+        if (r.flags.fields.length)
+            throw new UsageException("--fields does not combine with --output=table; use --columns.");
         import d8ctl.output : validateColumns;
 
-        validateColumns(c, r.flags.columns);
+        validateColumns(c, columns);
     }
 
     if (r.flags.dryRun)
@@ -156,8 +178,22 @@ string invoke(Transport client, const ref Result r, string headersJson = null, s
         return "";
     }
     if (c.kind == "text")
-        return retrying!string(client, stats, c.method,
+    {
+        auto text = retrying!string(client, stats, c.method,
             () => client.requestText(c.method, path, body_, query, server));
+        if (!r.flags.table)
+            return text;
+        // A success response without a schema: render it if it is JSON.
+        import d8ctl.output : renderTable;
+        import std.json : JSONException, parseJSON;
+        import std.string : chomp;
+
+        JSONValue parsed;
+        try parsed = parseJSON(text);
+        catch (JSONException)
+            throw new UsageException("--output=table: the response of " ~ c.operationId ~ " is not JSON.");
+        return renderTable(parsed, c, columns, tableWidth).chomp;
+    }
     auto payload = retrying!JSONValue(client, stats, c.method,
         () => client.requestJson(c.method, path, body_, query, server));
     // The response unchanged: the spec is the output schema (#16) — except
@@ -169,9 +205,39 @@ string invoke(Transport client, const ref Result r, string headersJson = null, s
         import d8ctl.output : renderTable;
         import std.string : chomp;
 
-        return renderTable(out_, c, r.flags.columns, tableWidth).chomp;
+        return renderTable(out_, c, columns, tableWidth).chomp;
     }
     return formatJson(out_, pretty);
+}
+
+/// True when `c` takes a request input (path, query or top-level body
+/// field) called `name`.
+private bool declaresInput(const(Command)* c, string name)
+{
+    import std.algorithm.searching : canFind;
+
+    if (c.pathParams.canFind(name) || c.requiredQuery.canFind(name) || c.optionalQuery.canFind(name))
+        return true;
+    foreach (f; c.bodyFields)
+        if (f.name == name)
+            return true;
+    return false;
+}
+
+/// `--columns=a, b.c` split and trimmed; an empty entry is a usage error.
+private string[] splitColumns(string raw)
+{
+    import std.algorithm.iteration : map;
+    import std.array : array, split;
+    import std.string : strip;
+
+    if (!raw.strip.length)
+        throw new UsageException("--columns: empty column list");
+    auto cols = raw.split(",").map!(x => x.strip).array;
+    foreach (col; cols)
+        if (!col.length)
+            throw new UsageException("--columns: empty column name in '" ~ raw ~ "'");
+    return cols;
 }
 
 // ---- CLI retry window (#29) ----

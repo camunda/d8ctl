@@ -816,11 +816,15 @@ unittest
 enum defaultTableColumns = 6;
 
 /// The item fields of the rows `--output=table` renders: the array's items
-/// (`array`), the selected array property's items (`items`), or the object
-/// itself (`object`). Empty when the schema does not describe them.
+/// (`array`), the selected array property's items (`items`), the object
+/// itself (`object`), or the envelope's arrays (`multi`, one row; each array
+/// is a whole cell). Empty when the schema does not describe them; then
+/// `--columns` is not validated and any dotted path is accepted.
 private const(ResponseField)[] tableItemFields(const(Command)* c)
 {
-    if (c.responseTarget == "array" || c.responseTarget == "object")
+    if (c is null)
+        return null;
+    if (c.responseTarget == "array" || c.responseTarget == "object" || c.responseTarget == "multi")
         return c.responseFields;
     if (c.responseTarget == "items")
         if (auto f = findResponseField(c, c.selection))
@@ -833,25 +837,40 @@ private bool isScalarKind(string kind)
     return kind == "string" || kind == "integer" || kind == "number" || kind == "boolean";
 }
 
-/// The rows of `payload`: a top-level array, the command's selected array
-/// property, an `items` array, the only array of objects of an envelope, or
-/// else the response itself as a single row.
+/// The rows of `payload`. With a response schema the rows follow it exactly
+/// (the same target `validateColumns` checks against): a top-level array, the
+/// selected array property, or the response as one row. Without one: a
+/// top-level array, an `items` array of objects, the only array of objects
+/// of an envelope, or else the response itself as a single row.
 JSONValue[] tableRows(const JSONValue payload, const(Command)* c)
 {
+    const target = c is null ? "" : c.responseTarget;
     if (payload.type == JSONType.array)
         return payload.arrayNoRef.dup;
     if (payload.type != JSONType.object)
         return [payload];
     const obj = payload.objectNoRef;
-    foreach (name; [c is null ? "" : c.selection, "items"])
-        if (name.length)
-            if (auto p = name in obj)
-                if (p.type == JSONType.array)
-                    return p.arrayNoRef.dup;
+    if (target == "items")
+    {
+        if (auto p = c.selection in obj)
+            if (p.type == JSONType.array)
+                return p.arrayNoRef.dup;
+        return null;
+    }
+    if (target.length)
+        return [payload];
+    static bool objectArray(const JSONValue v)
+    {
+        return v.type == JSONType.array && v.arrayNoRef.length && v.arrayNoRef[0].type == JSONType.object;
+    }
+
+    if (auto p = "items" in obj)
+        if (objectArray(*p))
+            return p.arrayNoRef.dup;
     const(JSONValue)[] only;
     size_t arrays;
     foreach (_, v; obj)
-        if (v.type == JSONType.array && v.arrayNoRef.length && v.arrayNoRef[0].type == JSONType.object)
+        if (objectArray(v))
         {
             arrays++;
             only = v.arrayNoRef;
@@ -862,16 +881,16 @@ JSONValue[] tableRows(const JSONValue payload, const(Command)* c)
 }
 
 /// The default columns: the spec's `x-cli.table.columns`, else the first
-/// `defaultTableColumns` scalar item fields of the schema, else of the first row.
+/// `defaultTableColumns` scalar item fields of the schema, else the first
+/// row's scalar keys, else (nested-only rows) its keys as compact JSON cells.
 string[] tableColumns(const(Command)* c, const JSONValue[] rows)
 {
     if (c !is null && c.tableColumns.length)
         return c.tableColumns.dup;
     string[] cols;
-    if (c !is null)
-        foreach (f; tableItemFields(c))
-            if (isScalarKind(f.kind) && cols.length < defaultTableColumns)
-                cols ~= f.name;
+    foreach (f; tableItemFields(c))
+        if (isScalarKind(f.kind) && cols.length < defaultTableColumns)
+            cols ~= f.name;
     if (cols.length)
         return cols;
     if (rows.length && rows[0].type == JSONType.object)
@@ -886,14 +905,31 @@ string[] tableColumns(const(Command)* c, const JSONValue[] rows)
             if (t != JSONType.object && t != JSONType.array && cols.length < defaultTableColumns)
                 cols ~= k;
         }
+        if (!cols.length)
+            foreach (k; keys)
+                if (cols.length < defaultTableColumns)
+                    cols ~= k;
     }
     if (!cols.length)
         cols = ["value"];
     return cols;
 }
 
+/// The paths `--columns` accepts: every declared field, without descending
+/// into arrays (an array is one compact-JSON cell).
+private void collectColumnPaths(const(ResponseField)[] fields, string prefix, ref string[] out_)
+{
+    foreach (f; fields)
+    {
+        out_ ~= prefix ~ f.name;
+        if (f.kind != "array")
+            collectColumnPaths(f.children, prefix ~ f.name ~ ".", out_);
+    }
+}
+
 /// Validate `--columns` against the item schema, when the schema has one
-/// (#44): a typo is a usage error, not a silently empty column.
+/// (#44): a typo, or a path through an array (the renderer only follows
+/// object properties), is a usage error, not a silently empty column.
 void validateColumns(const(Command)* c, const string[] columns)
 {
     import std.array : join;
@@ -903,22 +939,21 @@ void validateColumns(const(Command)* c, const string[] columns)
         return;
     foreach (sel; columns)
     {
-        string rest;
-        auto f = matchHead(fields, sel, rest);
-        bool ok = f !is null;
-        const(ResponseField)[] sub = ok ? f.children : null;
+        string rest = sel;
+        const(ResponseField)[] sub = fields;
+        bool ok = true;
         while (ok && rest.length)
         {
             string next;
             auto g = matchHead(sub, rest, next);
-            ok = g !is null;
+            ok = g !is null && (g.kind != "array" || !next.length);
             if (ok) sub = g.children;
             rest = next;
         }
         if (!ok)
         {
             string[] valid;
-            collectPaths(fields, null, valid);
+            collectColumnPaths(fields, null, valid);
             throw new FieldsException("unknown column '" ~ sel ~ "'. Valid --columns for "
                 ~ c.operationId ~ ": " ~ valid.join(", "));
         }
@@ -930,8 +965,6 @@ void validateColumns(const(Command)* c, const string[] columns)
 /// containing dots win over nesting.
 string tableCell(const JSONValue row, string path)
 {
-    import std.string : indexOf;
-
     if (path == "value" && row.type != JSONType.object)
         return cellText(row);
     if (row.type != JSONType.object)
@@ -951,35 +984,103 @@ string tableCell(const JSONValue row, string path)
 
 private string cellText(const JSONValue v)
 {
-    import std.array : appender;
-
     if (v.type == JSONType.null_)
         return "";
-    const s = v.type == JSONType.string ? v.str : formatJson(v, false);
-    // One row per line: control characters become spaces.
+    return singleLine(v.type == JSONType.string ? v.str : formatJson(v, false));
+}
+
+/// One line of terminal-safe text: C0/C1 control characters (newlines,
+/// escapes) become spaces. Cells and headers both go through it.
+private string singleLine(string s)
+{
+    import std.array : appender;
+
     auto o = appender!string;
     foreach (dchar ch; s)
-        o.put(ch < 0x20 || ch == 0x7f ? ' ' : ch);
+        o.put(ch < 0x20 || (ch >= 0x7f && ch < 0xa0) ? ' ' : ch);
     return o[];
 }
 
-private size_t displayWidth(string s)
+/// Terminal columns of one code point that starts a grapheme: 2 for East
+/// Asian wide/fullwidth and emoji, 0 for marks and zero-width format
+/// characters, else 1.
+private size_t codePointWidth(dchar ch)
 {
-    import std.range.primitives : walkLength;
+    import std.uni : isMark;
 
-    return s.walkLength;
+    if (isMark(ch) || ch == 0x200b || ch == 0x200c || ch == 0x200d || ch == 0x2060 || ch == 0xfeff)
+        return 0;
+    static immutable uint[2][] wide = [
+        [0x1100, 0x115f], [0x231a, 0x231b], [0x2329, 0x232a], [0x23e9, 0x23ec], [0x23f0, 0x23f0],
+        [0x23f3, 0x23f3], [0x25fd, 0x25fe], [0x2614, 0x2615], [0x2648, 0x2653], [0x267f, 0x267f],
+        [0x2693, 0x2693], [0x26a1, 0x26a1], [0x26aa, 0x26ab], [0x26bd, 0x26be], [0x26c4, 0x26c5],
+        [0x26ce, 0x26ce], [0x26d4, 0x26d4], [0x26ea, 0x26ea], [0x26f2, 0x26f3], [0x26f5, 0x26f5],
+        [0x26fa, 0x26fa], [0x26fd, 0x26fd], [0x2705, 0x2705], [0x270a, 0x270b], [0x2728, 0x2728],
+        [0x274c, 0x274c], [0x274e, 0x274e], [0x2753, 0x2755], [0x2757, 0x2757], [0x2795, 0x2797],
+        [0x27b0, 0x27b0], [0x27bf, 0x27bf], [0x2b1b, 0x2b1c], [0x2b50, 0x2b50], [0x2b55, 0x2b55],
+        [0x2e80, 0x303e], [0x3041, 0x33ff], [0x3400, 0x4dbf], [0x4e00, 0x9fff], [0xa000, 0xa4cf],
+        [0xa960, 0xa97f], [0xac00, 0xd7a3], [0xf900, 0xfaff], [0xfe10, 0xfe19], [0xfe30, 0xfe6f],
+        [0xff00, 0xff60], [0xffe0, 0xffe6], [0x16fe0, 0x18cff], [0x1b000, 0x1b2ff], [0x1f004, 0x1f004],
+        [0x1f0cf, 0x1f0cf], [0x1f18e, 0x1f18e], [0x1f191, 0x1f19a], [0x1f200, 0x1f2ff],
+        [0x1f300, 0x1f64f], [0x1f680, 0x1f6ff], [0x1f7e0, 0x1f7eb], [0x1f900, 0x1f9ff],
+        [0x1fa70, 0x1faff], [0x20000, 0x3fffd]];
+    foreach (r; wide)
+        if (ch >= r[0] && ch <= r[1])
+            return 2;
+    return 1;
 }
 
-/// Cut `s` to `width` code points, ending in `…` when cut.
+/// Terminal columns of one grapheme cluster: its first code point's width,
+/// or 2 when an emoji presentation selector (U+FE0F) follows.
+private size_t graphemeWidth(string g)
+{
+    import std.utf : decode;
+
+    size_t i;
+    const first = decode(g, i);
+    auto w = codePointWidth(first);
+    while (i < g.length)
+        if (decode(g, i) == 0xfe0f && w == 1)
+            w = 2;
+    return w;
+}
+
+/// Terminal display width of `s` (grapheme clusters, wide characters).
+private size_t displayWidth(string s)
+{
+    import std.uni : graphemeStride;
+
+    size_t w, i;
+    while (i < s.length)
+    {
+        const n = graphemeStride(s, i);
+        w += graphemeWidth(s[i .. i + n]);
+        i += n;
+    }
+    return w;
+}
+
+/// Cut `s` to at most `width` terminal columns, ending in `…` when cut; never
+/// splits a grapheme cluster (combining sequence, emoji).
 private string clip(string s, size_t width)
 {
-    import std.utf : toUTFindex;
+    import std.uni : graphemeStride;
 
     if (displayWidth(s) <= width)
         return s;
     if (width == 0)
         return "";
-    return s[0 .. toUTFindex(s, width - 1)] ~ "…";
+    size_t w, i;
+    while (i < s.length)
+    {
+        const n = graphemeStride(s, i);
+        const gw = graphemeWidth(s[i .. i + n]);
+        if (w + gw > width - 1)
+            break;
+        w += gw;
+        i += n;
+    }
+    return s[0 .. i] ~ "…";
 }
 
 /// Render `payload` as an aligned table (#44): one header line, one line per
@@ -990,25 +1091,30 @@ string renderTable(const JSONValue payload, const(Command)* c, const string[] co
     import std.algorithm.comparison : max;
     import std.array : appender;
     import std.string : stripRight, toUpper;
-    import std.range : repeat;
-    import std.conv : to;
 
     auto rows = tableRows(payload, c);
     string[] cols = columns.length ? columns.dup : tableColumns(c, rows);
+    // With a width limit, nothing past it can show: clipping every cell and
+    // header up front bounds column widths and padding by the terminal.
+    string fit(string s)
+    {
+        return width ? clip(s, width) : s;
+    }
+
     string[] heads;
     foreach (i, col; cols)
     {
         string h;
         if (!columns.length && c !is null && i < c.tableHeaders.length)
             h = c.tableHeaders[i];
-        heads ~= h.length ? h : col.toUpper;
+        heads ~= fit(singleLine(h.length ? h : col.toUpper));
     }
     string[][] cells;
     foreach (row; rows)
     {
         string[] line;
         foreach (col; cols)
-            line ~= tableCell(row, col);
+            line ~= fit(tableCell(row, col));
         cells ~= line;
     }
     auto w = new size_t[cols.length];
@@ -1026,7 +1132,8 @@ string renderTable(const JSONValue payload, const(Command)* c, const string[] co
         {
             l.put(s);
             if (i + 1 < line.length)
-                l.put(' '.repeat(w[i] - displayWidth(s) + 2).to!string);
+                foreach (_; 0 .. w[i] - displayWidth(s) + 2)
+                    l.put(' ');
         }
         auto text = l[].stripRight;
         o.put(width ? clip(text, width) : text);
@@ -1096,4 +1203,50 @@ unittest
     assertThrown!FieldsException(validateColumns(s, ["nope"]));
     assertThrown!FieldsException(validateColumns(s, ["key.x"]));
     assertThrown!FieldsException(validateColumns(s, ["spec.zzz"]));
+
+    import std.algorithm.iteration : splitter;
+    import std.algorithm.searching : canFind;
+
+    // Paths through arrays are rejected; the whole array is a valid column.
+    assertThrown!FieldsException(validateColumns(s, ["tags.x"]));
+    validateColumns(s, ["tags"]);
+    try validateColumns(s, ["nope"]);
+    catch (FieldsException e)
+        assert(e.msg.canFind("tags") && !e.msg.canFind("tags."), e.msg);
+
+    // Schema target wins: a scalar `items` next to the declared envelope is
+    // not a row source for an object response.
+    auto objCat = buildCatalog(`{"paths": {"/o": {"get": {"operationId": "getO",
+        "responses": {"200": {"description": "ok", "content": {"application/json":
+          {"schema": {"type": "object", "properties": {"name": {"type": "string"},
+            "items": {"type": "array", "items": {"type": "string"}}}}}}}}}}}}`, null, "x");
+    auto o = new Command;
+    *o = toCommand(objCat.commands[0]);
+    assert(renderTable(parseJSON(`{"name":"n","items":["a","b"]}`), o, null, 0) == "NAME\nn\n",
+        renderTable(parseJSON(`{"name":"n","items":["a","b"]}`), o, null, 0));
+
+    // Nested-only rows render their actual keys as compact JSON.
+    assert(renderTable(parseJSON(`{"detail":{"id":1}}`), null, null, 0) == "DETAIL\n{\"id\":1}\n",
+        renderTable(parseJSON(`{"detail":{"id":1}}`), null, null, 0));
+
+    // Display width: wide characters count two columns, combining marks none.
+    assert(displayWidth("東京") == 4 && displayWidth("e\u0301") == 1 && displayWidth("ab") == 2);
+    assert(renderTable(parseJSON(`[{"a":"東京","b":"x"},{"a":"ab","b":"y"}]`), null, null, 0)
+        == "A     B\n東京  x\nab    y\n");
+    // Clipping never splits a grapheme and respects wide characters.
+    assert(clip("東京都", 4) == "東…" && clip("e\u0301e\u0301e\u0301", 2) == "e\u0301…");
+    assert(displayWidth(clip("東京東京", 5)) <= 5);
+
+    // Headers are sanitized like cells.
+    assert(renderTable(parseJSON(`[{"a\nb\u001b":"x"}]`), null, null, 0) == "A B\nx\n",
+        renderTable(parseJSON(`[{"a\nb\u001b":"x"}]`), null, null, 0));
+
+    // A huge cell is clipped before padding: lines stay within the width.
+    import std.array : replicate;
+
+    auto big = parseJSON(`[{"a":"` ~ "x".replicate(100_000) ~ `","b":"y"},{"a":"s","b":"z"}]`);
+    auto bt = renderTable(big, null, null, 20);
+    assert(bt.length < 200, "padding bounded by the terminal width");
+    foreach (line; bt.splitter('\n'))
+        assert(displayWidth(line) <= 20);
 }

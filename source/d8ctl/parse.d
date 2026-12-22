@@ -57,8 +57,14 @@ struct Flags
     string[] fields;
     /// `--output=table` (#44): render the response as an aligned table.
     bool table;
-    /// `--columns=a,b.c` (#44): table columns (dotted item paths).
-    string[] columns;
+    /// The raw `--columns=a,b.c` value (#44; null when not given): table
+    /// columns, split and checked by dispatch, which knows the command. When
+    /// the command declares a request input named `columns`, the value binds
+    /// to that input instead; `--table-columns` is the spelling that never
+    /// collides.
+    string columnsRaw;
+    /// `--table-columns=a,b.c` (#44): table columns, never a request input.
+    string[] tableColumns;
 }
 
 enum Kind
@@ -203,7 +209,7 @@ Result parse(string[] args, string cfgDir)
             flags.bodyJson = a[7 .. $];
             continue;
         }
-        if (a.startsWith("--fields=") || a.startsWith("--columns="))
+        if (a.startsWith("--fields=") || a.startsWith("--columns=") || a.startsWith("--table-columns="))
         {
             import std.algorithm.iteration : map;
             import std.array : array, split;
@@ -212,6 +218,11 @@ Result parse(string[] args, string cfgDir)
             const eq = a.indexOf('=');
             const name = a[0 .. eq];
             auto raw = a[eq + 1 .. $];
+            if (name == "--columns")
+            {
+                flags.columnsRaw = raw;
+                continue;
+            }
             foreach (f; raw.split(",").map!(x => x.strip).array)
             {
                 if (!f.length)
@@ -222,7 +233,7 @@ Result parse(string[] args, string cfgDir)
                     return r;
                 }
                 if (name == "--fields") flags.fields ~= f;
-                else flags.columns ~= f;
+                else flags.tableColumns ~= f;
             }
             continue;
         }
@@ -255,7 +266,7 @@ Result parse(string[] args, string cfgDir)
             if (eq < 0)
             {
                 if (rest.startsWith("camunda-") || rest == "profile" || rest == "header" || rest == "output"
-                    || rest == "fields" || rest == "columns")
+                    || rest == "fields" || rest == "columns" || rest == "table-columns")
                 {
                     r.kind = Kind.error;
                     r.message = "flag --" ~ rest ~ " needs a value (--" ~ rest ~ "=…)";
@@ -515,10 +526,13 @@ unittest
 
     // --output=table / --columns (#44); the space form works for --output too.
     auto t = parse(["cluster", "topology", "get", "--output", "table", "--columns= nodeId ,host"]);
-    assert(t.kind == Kind.invoke && t.flags.table && t.flags.columns == ["nodeId", "host"]);
+    assert(t.kind == Kind.invoke && t.flags.table && t.flags.columnsRaw == " nodeId ,host");
     assert(t.flags.errorFormat == ErrorFormat.init, "table leaves the error format alone");
-    assert(parse(["cluster", "topology", "get", "--columns=a,,b"]).kind == Kind.error);
+    assert(parse(["cluster", "topology", "get", "--table-columns=a,,b"]).kind == Kind.error);
     assert(parse(["cluster", "topology", "get", "--columns"]).kind == Kind.error);
+    auto tc = parse(["cluster", "topology", "get", "--table-columns=a,b", "--columns=x"]);
+    assert(tc.flags.tableColumns == ["a", "b"] && tc.flags.columnsRaw == "x");
+    assert(parse(["cluster", "topology", "get", "--table-columns"]).kind == Kind.error);
 
     auto n = parse(["cluster"]);
     assert(n.kind == Kind.helpNs);

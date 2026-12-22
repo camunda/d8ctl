@@ -1179,9 +1179,13 @@ CliExt parseCliExt(J vendorExtensions, string where)
         return c;
     if (!x.isObj)
         throw new SpecModelException("x-cli must be an object", where ~ "/x-cli");
-    c.present = true;
+    c.present = !keysOf(x).length;
     foreach (k; keysOf(x))
     {
+        // A display-only hint (`table`) says nothing about naming or audience:
+        // it must not switch off the x-mcp operator-only default (#44).
+        if (k != "table")
+            c.present = true;
         switch (k)
         {
         case "command":
@@ -2424,6 +2428,15 @@ unittest
     auto mcpOff = buildCatalog(`{"paths": {"/x": {"get":
         {"operationId": "getX", "x-mcp": false, "responses": {}}}}}`, null, "nwf");
     assert(mcpOff.commands[0].operatorOnly);
+    // A table-only x-cli hint keeps the x-mcp operator-only default (#44).
+    auto mcpTable = buildCatalog(`{"paths": {"/x": {"get":
+        {"operationId": "getX", "x-mcp": false, "x-cli": {"table": {"columns": ["a"]}}, "responses": {}}}}}`,
+        null, "nwf");
+    assert(mcpTable.commands[0].operatorOnly);
+    auto mcpExcl = buildCatalog(`{"paths": {"/x": {"get":
+        {"operationId": "getX", "x-mcp": {"exclude": true}, "x-cli": {"table": {"columns": ["a"]}},
+         "responses": {}}}}}`, null, "nwf");
+    assert(mcpExcl.commands[0].operatorOnly);
 }
 
 /// Review regressions: response order, type unions, required merge, nested allOf, ref limit, collisions.
