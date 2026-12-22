@@ -825,7 +825,8 @@ private const(ResponseField)[] tableItemFields(const(Command)* c)
 {
     if (c is null)
         return null;
-    if (c.responseTarget == "multi")
+    // No --fields target: tableFields holds a scalar array's `value` row.
+    if (c.responseTarget == "multi" || !c.responseTarget.length)
         return c.tableFields;
     if (c.responseTarget == "array" || c.responseTarget == "object")
         return c.responseFields;
@@ -985,6 +986,42 @@ string tableCell(const JSONValue row, string path)
     return cellAt(row, path);
 }
 
+/// The declared key path `sel` names in `fields` (the same longest-name
+/// match `validateColumns` uses), or null when the schema does not declare
+/// it. Rendering follows these keys exactly, so a declared literal
+/// `spec.name` that is absent is an empty cell, not the nested `spec.name`.
+private string[] resolveColumn(const(ResponseField)[] fields, string sel)
+{
+    string[] keys;
+    string rest = sel;
+    auto sub = fields;
+    while (rest.length)
+    {
+        string next;
+        auto g = matchHead(sub, rest, next);
+        if (g is null || (g.kind == "array" && next.length))
+            return null;
+        keys ~= g.name;
+        sub = g.children;
+        rest = next;
+    }
+    return keys;
+}
+
+private string cellAtKeys(const JSONValue row, const string[] keys)
+{
+    const(JSONValue)* v = &row;
+    foreach (k; keys)
+    {
+        if (v.type != JSONType.object)
+            return "";
+        v = k in v.objectNoRef;
+        if (v is null)
+            return "";
+    }
+    return cellText(*v);
+}
+
 private string cellAt(const JSONValue row, string path)
 {
     if (row.type != JSONType.object)
@@ -1059,9 +1096,14 @@ private size_t graphemeWidth(string g)
     size_t i;
     const first = decode(g, i);
     auto w = codePointWidth(first);
+    // A regional-indicator pair is one flag, two columns; a lone one is one.
+    const flag = first >= 0x1f1e6 && first <= 0x1f1ff;
     while (i < g.length)
-        if (decode(g, i) == 0xfe0f && w == 1)
+    {
+        const ch = decode(g, i);
+        if (w == 1 && (ch == 0xfe0f || (flag && ch >= 0x1f1e6 && ch <= 0x1f1ff)))
             w = 2;
+    }
     return w;
 }
 
@@ -1129,12 +1171,19 @@ string renderTable(const JSONValue payload, const(Command)* c, const string[] co
             h = c.tableHeaders[i];
         heads ~= fit(singleLine(h.length ? h : col.toUpper));
     }
+    // Resolve each column against the row schema once; payload lookup only
+    // for columns the schema does not declare.
+    auto schemaFields = tableItemFields(c);
+    string[][] keys;
+    foreach (col; cols)
+        keys ~= schemaFields.length ? resolveColumn(schemaFields, col) : null;
     string[][] cells;
     foreach (row; rows)
     {
         string[] line;
-        foreach (col; cols)
-            line ~= fit(tableCell(row, col));
+        foreach (i, col; cols)
+            line ~= fit(keys[i] !is null && row.type == JSONType.object
+                ? cellAtKeys(row, keys[i]) : tableCell(row, col));
         cells ~= line;
     }
     auto w = new size_t[cols.length];
@@ -1329,4 +1378,66 @@ unittest
           {"schema": {"type": "array", "items": {"type": "object", "properties": {
             "tags": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}}}}}}}}}}}}}}}`,
         null, "x"));
+}
+
+unittest
+{
+    // #44 review round 6: open object items, scalar arrays, flags, schema-
+    // resolved columns, nullable objects, every 2xx media type.
+    import d8ctl.specmodel : buildCatalog;
+    import d8ctl.catalog : toCommand;
+    import std.exception : assertThrown;
+
+    // Regional-indicator pairs are one two-column flag; a lone one is one.
+    assert(displayWidth("\U0001F1E9\U0001F1EA") == 2);
+    assert(displayWidth("\U0001F1E9") == 1);
+    assert(displayWidth("\U0001F1E9\U0001F1EA\U0001F1EB\U0001F1F7") == 4);
+
+    auto cat = buildCatalog(`{"paths": {
+      "/o": {"get": {"operationId": "listOpen",
+        "responses": {"200": {"description": "ok", "content": {"application/json":
+          {"schema": {"type": "object", "properties": {"total": {"type": "integer"},
+            "items": {"type": "array", "items": {"type": "object"}}}}}}}}}},
+      "/s": {"get": {"operationId": "listNames",
+        "responses": {"200": {"description": "ok", "content": {"application/json":
+          {"schema": {"type": "array", "items": {"type": "string"}}}}}}}},
+      "/l": {"get": {"operationId": "listLit",
+        "responses": {"200": {"description": "ok", "content": {"application/json":
+          {"schema": {"type": "array", "items": {"type": "object", "properties": {
+            "spec.name": {"type": "string"},
+            "spec": {"type": "object", "properties": {"name": {"type": "string"}}},
+            "owner": {"anyOf": [{"type": "object", "properties": {"name": {"type": "string"}}},
+              {"type": "null"}]}}}}}}}}}},
+      "/m": {"post": {"operationId": "mixed",
+        "responses": {"200": {"description": "ok", "content": {"text/plain": {"schema": {"type": "string"}}}},
+          "201": {"description": "ok", "content": {"application/JSON": {}}}}}},
+      "/i": {"post": {"operationId": "image",
+        "responses": {"200": {"description": "ok", "content": {"image/*": {"schema": {"type": "string"}}}}}}}}}`,
+        null, "x");
+    Command[] cs;
+    foreach (ref m; cat.commands)
+        cs ~= toCommand(m);
+
+    // Object items without named properties are still rows.
+    auto open = parseJSON(`{"total":2,"items":[{"k":"a"},{"k":"b"}]}`);
+    assert(tableRows(open, &cs[0]).length == 2);
+    validateColumns(&cs[0], ["k"]);
+    assert(renderTable(open, &cs[0], ["k"], 0) == "K\na\nb\n", renderTable(open, &cs[0], ["k"], 0));
+
+    // A scalar array accepts only the synthetic value column.
+    validateColumns(&cs[1], ["value"]);
+    assertThrown!FieldsException(validateColumns(&cs[1], ["typo"]));
+    assert(renderTable(parseJSON(`["a","b"]`), &cs[1], null, 0) == "VALUE\na\nb\n");
+
+    // A declared literal `spec.name` wins; absent, its cell is empty.
+    auto lit = parseJSON(`[{"spec":{"name":"nested"}}]`);
+    assert(renderTable(lit, &cs[2], ["spec.name"], 0) == "SPEC.NAME\n\n", renderTable(lit, &cs[2], ["spec.name"], 0));
+    // Nullable object: paths through the object branch; null is empty.
+    validateColumns(&cs[2], ["owner.name"]);
+    assert(renderTable(parseJSON(`[{"owner":null},{"owner":{"name":"o"}}]`), &cs[2], ["owner.name"], 0)
+        == "OWNER.NAME\n\no\n");
+
+    // Every 2xx counts; JSON media match case-insensitively; image/* is not JSON.
+    assert(!cs[3].nonJsonResponse);
+    assert(cs[4].nonJsonResponse);
 }

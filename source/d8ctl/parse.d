@@ -337,6 +337,18 @@ Result parse(string[] args, string cfgDir)
         && ["list", "show", "add", "use", "remove", "rm", "delete"].canFind(pos[0]))
         pos = ["profile", pos[0]] ~ pos[2 .. $];
 
+    if (pos[0] == "profile" || pos[0] == "extension" || pos[0] == "extensions")
+    {
+        // Built-in subcommands validate their own flags: hand --columns /
+        // --table-columns back so an unsupported one is rejected, not ignored.
+        if (r.flags.columnsRaw !is null)
+            r.flags.named["columns"] = r.flags.columnsRaw;
+        if (r.flags.tableColumnsRaw !is null)
+            r.flags.named["table-columns"] = r.flags.tableColumnsRaw;
+        r.flags.columnsRaw = null;
+        r.flags.tableColumnsRaw = null;
+    }
+
     if (pos[0] == "profile")
     {
         r.positionals = pos[1 .. $];
@@ -562,6 +574,12 @@ unittest
     auto oc = parse(["cluster", "topology", "get", "--output=table: a ,b.c"]);
     assert(oc.flags.table && oc.flags.tableColumns == ["a", "b.c"]);
     assert(parse(["cluster", "topology", "get", "--table-columns"]).kind == Kind.error);
+    // Built-in subcommands get the flags back in `named` so they reject them.
+    auto xr = parse(["extension", "remove", "e", "--columns=name", "--table-columns="]);
+    assert(xr.kind == Kind.extension && xr.flags.named["columns"] == "name"
+        && "table-columns" in xr.flags.named && xr.flags.columnsRaw is null);
+    auto pl = parse(["profile", "list", "--columns=a"]);
+    assert(pl.flags.named["columns"] == "a" && pl.flags.columnsRaw is null);
 
     auto n = parse(["cluster"]);
     assert(n.kind == Kind.helpNs);

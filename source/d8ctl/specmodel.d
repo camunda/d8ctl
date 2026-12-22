@@ -892,6 +892,34 @@ private bool isObjectWithProps(Spec spec, J schema, bool[string] seen, size_t de
     return false;
 }
 
+/// The one non-null variant of a `oneOf`/`anyOf` whose other variants are
+/// all `{type: null}` (a nullable property), else null.
+private J nullableBranch(Spec spec, J prop)
+{
+    if (prop is null || !prop.isObj)
+        return null;
+    if (prop.has("$ref") && prop.fields.length == 1)
+    {
+        const n = spec.refName(prop);
+        prop = n.length ? spec.schemas.get(n) : null;
+        if (prop is null || !prop.isObj)
+            return null;
+    }
+    J[] variants = itemsOf(prop.get("oneOf")).dup ~ itemsOf(prop.get("anyOf"));
+    if (variants.length < 2)
+        return null;
+    J only;
+    foreach (v; variants)
+    {
+        if (v.isObj && v.fields.length == 1 && v.get("type") !is null && v.get("type").orS("") == "null")
+            continue;
+        if (only !is null)
+            return null;
+        only = v;
+    }
+    return only;
+}
+
 /// One flattened property as a selectable response field. Object properties
 /// recurse, so a dotted path can go as deep as the schema declares objects;
 /// arrays of objects carry their item fields as children.
@@ -902,6 +930,13 @@ private ModelResponseField responseFieldOf(Spec spec, string name, J prop, bool[
         throw new OpenApiLimitException("response schema expands to too many fields");
     if (depth > maxSchemaDepth)
         throw new OpenApiLimitException("response field nesting too deep");
+    // A nullable object (`anyOf: [object, {type: null}]`) selects like the
+    // object: a null value renders as an empty cell.
+    if (auto branch = nullableBranch(spec, prop))
+    {
+        work--;
+        return responseFieldOf(spec, name, branch, seen, work, depth + 1);
+    }
     ModelResponseField f;
     f.name = name;
     f.kind = classifyProp(spec, prop);
@@ -1017,7 +1052,14 @@ private void responseModel(Spec spec, ref OpInfo op, out string target, out stri
     {
         auto items = arrayItems(spec, schema, null);
         if (!propNames(spec, items, null))
-            return; // an array of scalars: nothing to select
+        {
+            // An array of scalars: nothing for --fields to select, but its
+            // table rows are known to be the synthetic `value` column.
+            const ik = classifyProp(spec, items);
+            if (items !is null && (ik == "string" || ik == "integer" || ik == "number" || ik == "boolean"))
+                envelope = [ModelResponseField("value", ik)];
+            return;
+        }
         target = "array";
         fields = objectFields(spec, items, null, work);
         return;
@@ -1031,10 +1073,15 @@ private void responseModel(Spec spec, ref OpInfo op, out string target, out stri
     // property declaration comes from the flattened envelope, so arrays
     // declared inside a oneOf/anyOf variant are found too.
     ModelResponseField[] arrays;
+    // Each envelope property is expanded once (against maxResponseFields)
+    // and reused for every target below.
+    ModelResponseField[] all;
+    ModelResponseField[] openArrays;
     foreach (n; flat.names)
     {
         auto prop = flat.props[n];
         auto f = responseFieldOf(spec, n, prop, null, work);
+        all ~= f;
         if (f.kind != "array")
         {
             // classifyProp reports a oneOf/anyOf as `json`; an array variant
@@ -1047,13 +1094,24 @@ private void responseModel(Spec spec, ref OpInfo op, out string target, out stri
                     f.children = objectFields(spec, items, null, work);
             }
         }
+        all[$ - 1] = f;
+        auto items = arrayItems(spec, prop, null);
+        if (f.kind == "array" && items !is null && !f.children.length)
+        {
+            // Object items without named properties (`items: {type: object}`)
+            // are still table rows; their columns come from the payload.
+            bool[string] own;
+            if (unwrapType(spec, items, own) == "object" && !isObjectWithProps(spec, items, null))
+                openArrays ~= f;
+        }
         if (f.kind != "array" || !f.children.length)
             continue;
-        auto items = arrayItems(spec, prop, null);
         if (items is null || !isObjectWithProps(spec, items, null))
             continue;
         arrays ~= f;
     }
+    if (!arrays.length && openArrays.length == 1)
+        arrays = openArrays;
     if (arrays.length == 1)
     {
         // The envelope's fields stay selectable next to the array's item
@@ -1061,31 +1119,26 @@ private void responseModel(Spec spec, ref OpInfo op, out string target, out stri
         // `items.a` reaches an item field through the array's name.
         target = "items";
         selection = arrays[0].name;
-        foreach (n; flat.names)
-            fields ~= n == selection ? arrays[0] : responseFieldOf(spec, n, flat.props[n], null, work);
+        foreach (i, n; flat.names)
+            fields ~= n == selection ? arrays[0] : all[i];
         return;
     }
     if (arrays.length > 1)
     {
         target = "multi";
         fields = arrays;
-        foreach (n; flat.names)
+        foreach (i, n; flat.names)
         {
-            ModelResponseField env;
-            bool isArray;
+            ModelResponseField env = all[i];
             foreach (a; arrays)
                 if (a.name == n)
-                {
                     env = a;
-                    isArray = true;
-                }
-            envelope ~= isArray ? env : responseFieldOf(spec, n, flat.props[n], null, work);
+            envelope ~= env;
         }
         return;
     }
     target = "object";
-    foreach (n; flat.names)
-        fields ~= responseFieldOf(spec, n, flat.props[n], null, work);
+    fields = all;
 }
 
 /// The (possibly `$ref`/`allOf`/object-union-nested) declaration of property
@@ -1262,7 +1315,7 @@ CliExt parseCliExt(J vendorExtensions, string where)
 /// `d8ctl.output.tableItemFields`); empty when the schema does not say.
 private const(ModelResponseField)[] modelTableFields(const ref ModelCommand c)
 {
-    if (c.responseTarget == "multi")
+    if (c.responseTarget == "multi" || !c.responseTarget.length)
         return c.tableFields;
     if (c.responseTarget == "array" || c.responseTarget == "object")
         return c.responseFields;
@@ -1510,29 +1563,51 @@ private bool successMediaNonJson(Spec spec, ref OpInfo op)
         return false;
     auto responses = opNode.get("responses");
     const where = "#/paths/" ~ pointerEscape(op.path) ~ "/" ~ op.method.toLower;
+    // Every declared 2xx counts: any JSON-capable media type means the body
+    // may be JSON; only content that is never JSON makes the answer true.
+    bool declared;
     foreach (code; keysOf(responses))
     {
         if (!(code.length == 3 && code[0] == '2'))
             continue;
-        const range = code[1 .. $] == "XX" || code[1 .. $] == "xx";
-        if (!range && code != op.successStatus.to!string)
-            continue;
         auto resp = resolveComponent(spec, responses.fields[code], "responses", where ~ "/responses/" ~ code);
-        auto media = keysOf(resp.get("content"));
-        if (!media.length)
-            return false;
-        foreach (m; media)
-            if (m.indexOf("json") >= 0 || m.indexOf('*') >= 0)
+        foreach (m; keysOf(resp.get("content")))
+        {
+            if (jsonCapableMedia(m))
                 return false;
-        return true;
+            declared = true;
+        }
     }
-    return false;
+    return declared;
+}
+
+/// A media type whose body may be JSON: `…json` / `…+json` (any case,
+/// parameters ignored) or the `*/*` / `application/*` wildcards.
+private bool jsonCapableMedia(string m)
+{
+    import std.string : strip;
+    import std.uni : toLower;
+
+    auto t = m.toLower;
+    const semi = t.indexOf(';');
+    if (semi >= 0)
+        t = t[0 .. semi];
+    t = t.strip;
+    if (t == "*/*" || t == "application/*")
+        return true;
+    const slash = t.indexOf('/');
+    if (slash < 0)
+        return false;
+    const sub = t[slash + 1 .. $];
+    return sub == "json" || (sub.length > 5 && sub[$ - 5 .. $] == "+json");
 }
 
 private J jsonContent(J content)
 {
+    import std.uni : toLower;
+
     foreach (k; keysOf(content))
-        if (k.indexOf("json") >= 0)
+        if (k.toLower.indexOf("json") >= 0)
             return content.fields[k];
     return null;
 }
