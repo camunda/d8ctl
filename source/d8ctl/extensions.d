@@ -24,7 +24,7 @@ import d8ctl.profiles
     : Header, ProfileException, Sources, configDir, findProfile, headersKey, headersToJson,
     mergeHeaders, validateHeaders;
 import d8ctl.safeio : sha256Hex;
-import d8ctl.specmodel : Catalog, ModelCommand, buildCatalog, kebab;
+import d8ctl.specmodel : Catalog, CliCompat, ModelCommand, buildCatalog, kebab;
 
 import std.algorithm : canFind, sort;
 import std.array : appender, replace;
@@ -738,7 +738,12 @@ Extension loadExtension(string cfgDir, string name)
         throw new ExtensionException(sp ~ " is missing; reinstall with `d8ctl extension remove "
             ~ name ~ "` and `extension add`.");
     try
-        e.catalog = buildCatalog(readText(sp), null, name);
+        // Lenient like add/update (#58), but silent: the warning was given
+        // once when the spec was installed, not on every command run.
+        {
+            auto quiet = CliCompat.runtime;
+            e.catalog = buildCatalog(readText(sp), null, name, quiet);
+        }
     catch (OpenApiException ex)
         throw new ExtensionException("cached spec of extension '" ~ name ~ "' no longer parses: "
             ~ ex.msg ~ " (run `d8ctl extension update " ~ name ~ "`)");
@@ -885,9 +890,19 @@ private void install(string cfgDir, Manifest m, string specText)
 string extensionCommand(string cfgDir, const ref Sources sources, string[] args,
     string[string] named, const bool[string] bare, FetchFn fetch, string profileFlag = null,
     const string[string] switches = null, const Header[] headers = null,
-    string envProfile = null)
+    string envProfile = null, scope void delegate(string) @safe onWarning = null)
 {
     import d8ctl.version_ : cliVersion;
+
+    // Runtime extension specs load leniently (#58): unknown x-cli keys and
+    // malformed display hints become one stderr warning per add/update.
+    void report(string name, const ref CliCompat compat)
+    {
+        if (onWarning is null)
+            return;
+        foreach (w; compat.warnings)
+            onWarning("extension '" ~ name ~ "': " ~ w);
+    }
 
     auto sub = args.length ? args[0] : "list";
     auto rest = args.length ? args[1 .. $] : (string[]).init;
@@ -967,10 +982,12 @@ string extensionCommand(string cfgDir, const ref Sources sources, string[] args,
         // Untrusted input: the hardened reader's limits apply; a bad spec
         // stops the add and leaves any existing cache untouched.
         Catalog cat;
+        auto compat = CliCompat.runtime;
         try
-            cat = buildCatalog(got.body_, null, name);
+            cat = buildCatalog(got.body_, null, name, compat);
         catch (OpenApiException e)
             throw new ExtensionException("the spec at " ~ fetchUrl ~ " is not usable: " ~ e.msg);
+        report(name, compat);
         Manifest m;
         m.name = name;
         m.specUrl = specUrl;
@@ -1120,11 +1137,13 @@ string extensionCommand(string cfgDir, const ref Sources sources, string[] args,
                     return n ~ ": up to date (sha256 " ~ hash[0 .. 12] ~ "…)\n";
                 }
                 Catalog cat;
+                auto compat = CliCompat.runtime;
                 try
-                    cat = buildCatalog(got.body_, null, n);
+                    cat = buildCatalog(got.body_, null, n, compat);
                 catch (OpenApiException e)
                     throw new ExtensionException("the new spec at " ~ fetchUrl
                         ~ " is not usable: " ~ e.msg ~ " (the installed copy was kept)");
+                report(n, compat);
                 m.sha256 = hash;
                 m.etag = got.etag;
                 m.fetchedAt = nowIso();
@@ -1309,6 +1328,43 @@ unittest
     assert(resolveBaseUrl(`{"servers": [{"url": "{protocol}://h/{ver}", "variables":
         {"protocol": {"default": "https"}, "ver": {"default": "v9"}}}]}`, u) == "https://h/v9");
     assertThrown!ExtensionException(resolveBaseUrl(`{}`, u));
+}
+
+unittest
+{
+    // #58: an unknown x-cli key installs and updates with one stderr warning
+    // per add/update (none on load), and a failed update keeps the installed copy.
+    import std.exception : assertThrown;
+
+    auto dir = testDir("compat");
+    scope (exit)
+        cleanupDir(dir);
+    auto sources = Sources.init;
+    enum spec1 = `{"openapi": "3.0.3", "servers": [{"url": "http://h/api"}], "paths": {
+      "/a": {"get": {"operationId": "getA", "x-cli": {"sparkle": 1, "table": 7}, "responses": {}}},
+      "/b": {"get": {"operationId": "getB", "x-cli": {"mustUnderstand": ["guard"]}, "responses": {}}}}}`;
+    string[] warned;
+    auto out_ = extensionCommand(dir, sources, ["add", "c"], ["spec": "http://h/openapi.json"],
+        null, fakeFetch(spec1), null, null, null, null, (string w) @safe { warned ~= w; });
+    assert(out_.indexOf("1 command") >= 0 && out_.indexOf("warning") < 0, out_);
+    assert(warned.length == 3, warned.join("|"));
+    assert(warned[0].indexOf("'sparkle'") >= 0 && warned[0].indexOf("extension 'c'") == 0, warned[0]);
+    warned = null;
+    auto ext = loadExtension(dir, "c");
+    assert(ext.catalog.commands.length == 1 && ext.catalog.commands[0].operationId == "getA");
+    assert(!warned.length);
+    // update with a new unknown key warns again, once.
+    enum spec2 = `{"openapi": "3.0.3", "servers": [{"url": "http://h/api"}], "paths": {
+      "/a": {"get": {"operationId": "getA", "x-cli": {"glitter": 1}, "responses": {}}}}}`;
+    extensionCommand(dir, sources, ["update", "c"], null, null, fakeFetch(spec2), null, null, null,
+        null, (string w) @safe { warned ~= w; });
+    assert(warned.length == 1 && warned[0].indexOf("'glitter'") >= 0, warned.join("|"));
+    // A typo of a safety key fails the update; the installed copy stays.
+    enum typo = `{"openapi": "3.0.3", "servers": [{"url": "http://h/api"}], "paths": {
+      "/a": {"get": {"operationId": "getA", "x-cli": {"exlude": true}, "responses": {}}}}}`;
+    assertThrown!ExtensionException(extensionCommand(dir, sources, ["update", "c"], null, null,
+        fakeFetch(typo)));
+    assert(readManifest(dir, "c").sha256 == sha256Hex(spec2));
 }
 
 unittest

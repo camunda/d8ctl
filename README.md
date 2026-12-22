@@ -196,6 +196,27 @@ refused unless you pass `--operator`; `x-cli.exclude` removes them
 completely. Extension names are reserved against the built-ins (`cluster`,
 `profile`, `extension`, …). See `d8ctl extension --help`.
 
+**`x-cli` compatibility for spec authors.** An older d8ctl must keep working
+when your spec gains a hint it does not know. When d8ctl loads an extension
+spec (`add`, `update`, and each run):
+
+- An unknown `x-cli` key is ignored and the rest loads. `add`/`update` print one
+  warning on stderr naming the keys and suggesting an upgrade; commands do not.
+- A malformed display hint (such as `table`) is dropped with the same kind of
+  warning; the command still works.
+- Keys that affect safety or naming (`command`, `aliases`, `audience`,
+  `exclude`, `positional`, `mustUnderstand`) stay strict: a malformed one fails
+  the install or update, and a failed update keeps the installed copy. An
+  unknown key that looks like a typo of `audience` or `exclude` (`exlude`) is
+  an error too.
+- Unknown and display keys never change visibility: an operation excluded by
+  `x-mcp` stays operator-only unless its `x-cli` is empty or sets a safety key.
+- A new key that must not be ignored goes in `x-cli.mustUnderstand: ["key", …]`.
+  A d8ctl that does not know one of the named keys leaves that operation out,
+  with a warning, and loads the rest.
+
+Build-time generation (`make generate`) stays strict: any unknown key is an error.
+
 ## Connecting to clusters
 
 d8ctl uses the SDK's `CAMUNDA_*` settings (`CAMUNDA_REST_ADDRESS`,
