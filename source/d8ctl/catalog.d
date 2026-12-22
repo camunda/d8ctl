@@ -54,6 +54,7 @@ Command toCommand(const ref ModelCommand c)
     foreach (f; c.tableFields)
         r.tableFields ~= toResponseField(f);
     r.nonJsonResponse = c.nonJsonResponse;
+    r.tableSelection = c.tableSelection;
     return r;
 }
 

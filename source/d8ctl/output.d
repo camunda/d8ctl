@@ -823,7 +823,7 @@ enum defaultTableColumns = 6;
 /// `--columns` is not validated and any dotted path is accepted.
 private const(ResponseField)[] tableItemFields(const(Command)* c)
 {
-    if (c is null)
+    if (c is null || c.tableSelection.length)
         return null;
     // No --fields target: tableFields holds a scalar array's `value` row.
     if (c.responseTarget == "multi" || !c.responseTarget.length)
@@ -854,6 +854,13 @@ JSONValue[] tableRows(const JSONValue payload, const(Command)* c)
     if (payload.type != JSONType.object)
         return [payload];
     const obj = payload.objectNoRef;
+    if (c !is null && c.tableSelection.length)
+    {
+        if (auto p = c.tableSelection in obj)
+            if (p.type == JSONType.array)
+                return p.arrayNoRef.dup;
+        return null;
+    }
     if (target == "items")
     {
         if (auto p = c.selection in obj)
@@ -1440,4 +1447,44 @@ unittest
     // Every 2xx counts; JSON media match case-insensitively; image/* is not JSON.
     assert(!cs[3].nonJsonResponse);
     assert(cs[4].nonJsonResponse);
+}
+
+unittest
+{
+    // #44 review round 7: open arrays keep --fields, self-referencing nullable
+    // components load, stream media is rejected for json operations too.
+    import d8ctl.specmodel : buildCatalog;
+    import d8ctl.catalog : toCommand;
+
+    auto cat = buildCatalog(`{"paths": {
+      "/o": {"get": {"operationId": "listOpen",
+        "responses": {"200": {"description": "ok", "content": {"application/json":
+          {"schema": {"type": "object", "properties": {"total": {"type": "integer"},
+            "items": {"type": "array", "items": {"type": "object"}}}}}}}}}},
+      "/n": {"get": {"operationId": "getNode",
+        "responses": {"200": {"description": "ok", "content": {"application/json":
+          {"schema": {"$ref": "#/components/schemas/Node"}}}}}}},
+      "/s": {"post": {"operationId": "stream",
+        "responses": {"200": {"description": "ok", "content": {"application/x-ndjson":
+          {"schema": {"type": "object", "properties": {"k": {"type": "string"}}}}}}}}}},
+      "components": {"schemas": {"Node": {"anyOf": [{"type": "object", "properties": {
+        "name": {"type": "string"}, "next": {"$ref": "#/components/schemas/Node"}}}, {"type": "null"}]}}}}`,
+        null, "x");
+    Command[] cs;
+    foreach (ref m; cat.commands)
+        cs ~= toCommand(m);
+
+    // --fields=items keeps only `items`; the table still renders its rows.
+    assert(cs[0].responseTarget == "object" && cs[0].tableSelection == "items");
+    validateFields(&cs[0], ["items"]);
+    auto open = parseJSON(`{"total":2,"items":[{"k":"a"},{"k":"b"}]}`);
+    assert(selectFields(open, ["items"], &cs[0]).toString == `{"items":[{"k":"a"},{"k":"b"}]}`,
+        selectFields(open, ["items"], &cs[0]).toString);
+    assert(tableRows(open, &cs[0]).length == 2);
+    validateColumns(&cs[0], ["k"]);
+
+    // The self-referencing nullable component loaded (getNode is listed).
+    assert(cs[1].operationId == "getNode");
+    // A schema-described ndjson stream is not JSON: no table.
+    assert(cs[2].nonJsonResponse);
 }

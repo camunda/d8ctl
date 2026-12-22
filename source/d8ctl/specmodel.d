@@ -150,6 +150,10 @@ struct ModelCommand
     /// The success response declares only non-JSON media (XML, octet-stream,
     /// plain text): `--output=table` is rejected before any request.
     bool nonJsonResponse;
+    /// The envelope's only array of open objects (`items: {type: object}`):
+    /// the rows `--output=table` renders, columns from the payload. `--fields`
+    /// keeps the `object` target, so it is recorded apart from `selection`.
+    string tableSelection;
 }
 
 /// The command model of a whole spec.
@@ -934,6 +938,19 @@ private ModelResponseField responseFieldOf(Spec spec, string name, J prop, bool[
     // object: a null value renders as an empty cell.
     if (auto branch = nullableBranch(spec, prop))
     {
+        // A `$ref` to a nullable component is expanded here, so record the
+        // component on this branch: a self-reference stays a leaf.
+        if (prop.has("$ref") && prop.fields.length == 1)
+        {
+            const comp = spec.refName(prop);
+            if (comp.length)
+            {
+                if (comp in seen)
+                    return ModelResponseField(name, "object");
+                seen = seen.dup;
+                seen[comp] = true;
+            }
+        }
         work--;
         return responseFieldOf(spec, name, branch, seen, work, depth + 1);
     }
@@ -1027,9 +1044,10 @@ private ModelResponseField[] objectFields(Spec spec, J schema, bool[string] seen
 /// their fields too; type inspection never consumes the visited set the
 /// property enumeration needs.
 private void responseModel(Spec spec, ref OpInfo op, out string target, out string selection,
-    out ModelResponseField[] fields, out ModelResponseField[] envelope)
+    out ModelResponseField[] fields, out ModelResponseField[] envelope, out string tableSelection)
 {
     envelope = null;
+    tableSelection = null;
     target = null;
     selection = null;
     fields = null;
@@ -1111,7 +1129,13 @@ private void responseModel(Spec spec, ref OpInfo op, out string target, out stri
         arrays ~= f;
     }
     if (!arrays.length && openArrays.length == 1)
-        arrays = openArrays;
+    {
+        // Table rows only: --fields keeps the plain `object` target.
+        tableSelection = openArrays[0].name;
+        target = "object";
+        fields = all;
+        return;
+    }
     if (arrays.length == 1)
     {
         // The envelope's fields stay selectable next to the array's item
@@ -1315,6 +1339,8 @@ CliExt parseCliExt(J vendorExtensions, string where)
 /// `d8ctl.output.tableItemFields`); empty when the schema does not say.
 private const(ModelResponseField)[] modelTableFields(const ref ModelCommand c)
 {
+    if (c.tableSelection.length)
+        return null;
     if (c.responseTarget == "multi" || !c.responseTarget.length)
         return c.tableFields;
     if (c.responseTarget == "array" || c.responseTarget == "object")
@@ -1915,8 +1941,9 @@ Catalog buildCatalog(Spec spec, string ns = "cluster")
         // Empty means path order (the default); only x-cli.positional is recorded.
         c.positional = n.explicitPositional ? n.positional : null;
         c.paths = n.explicit ? [n.command] ~ n.aliases : null;
-        responseModel(spec, op, c.responseTarget, c.selection, c.responseFields, c.tableFields);
-        c.nonJsonResponse = c.kind == "text" && successMediaNonJson(spec, op);
+        responseModel(spec, op, c.responseTarget, c.selection, c.responseFields, c.tableFields,
+            c.tableSelection);
+        c.nonJsonResponse = (c.kind == "json" || c.kind == "text") && successMediaNonJson(spec, op);
         {
             auto hint = parseCliExt(op.vendorExtensions, where);
             c.tableColumns = hint.tableColumns;
@@ -2214,7 +2241,8 @@ string renderCatalogModule(const ref Catalog cat, string generator)
                 dString(c.responseTarget), dString(c.selection), dResponseFields(c.responseFields),
                 dVariants(c.variants), dParams(c.params),
                 dStringArray(c.tableColumns), dStringArray(c.tableHeaders),
-                dResponseFields(c.tableFields), c.nonJsonResponse ? "true" : "false"])
+                dResponseFields(c.tableFields), c.nonJsonResponse ? "true" : "false",
+                dString(c.tableSelection)])
             rows.put("        " ~ v ~ ",\n");
         rows.put("    ),");
     }
@@ -2315,6 +2343,8 @@ struct Command
     ResponseField[] tableFields;
     /// The success response declares only non-JSON media: no ` ~ "`--output=table`" ~ `.
     bool nonJsonResponse;
+    /// The envelope's only open-object array: the table's rows (` ~ "`--fields`" ~ ` keeps ` ~ "`object`" ~ `).
+    string tableSelection;
 }
 
 /// A path or query parameter (d8ctl#39). ` ~ "`location`" ~ ` is ` ~ "`path` or `query`" ~ `;

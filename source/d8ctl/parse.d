@@ -339,14 +339,15 @@ Result parse(string[] args, string cfgDir)
 
     if (pos[0] == "profile" || pos[0] == "extension" || pos[0] == "extensions")
     {
-        // Built-in subcommands validate their own flags: hand --columns /
-        // --table-columns back so an unsupported one is rejected, not ignored.
-        if (r.flags.columnsRaw !is null)
-            r.flags.named["columns"] = r.flags.columnsRaw;
-        if (r.flags.tableColumnsRaw !is null)
-            r.flags.named["table-columns"] = r.flags.tableColumnsRaw;
-        r.flags.columnsRaw = null;
-        r.flags.tableColumnsRaw = null;
+        // Built-in subcommands render no response table: reject the table
+        // output and its column selectors before any of them runs.
+        if (!flags.help && (flags.table || flags.columnsRaw !is null || flags.tableColumnsRaw !is null))
+        {
+            r.kind = Kind.error;
+            r.message = "--output=table, --columns and --table-columns apply to API commands, not `"
+                ~ pos[0] ~ "`";
+            return r;
+        }
     }
 
     if (pos[0] == "profile")
@@ -574,12 +575,13 @@ unittest
     auto oc = parse(["cluster", "topology", "get", "--output=table: a ,b.c"]);
     assert(oc.flags.table && oc.flags.tableColumns == ["a", "b.c"]);
     assert(parse(["cluster", "topology", "get", "--table-columns"]).kind == Kind.error);
-    // Built-in subcommands get the flags back in `named` so they reject them.
-    auto xr = parse(["extension", "remove", "e", "--columns=name", "--table-columns="]);
-    assert(xr.kind == Kind.extension && xr.flags.named["columns"] == "name"
-        && "table-columns" in xr.flags.named && xr.flags.columnsRaw is null);
-    auto pl = parse(["profile", "list", "--columns=a"]);
-    assert(pl.flags.named["columns"] == "a" && pl.flags.columnsRaw is null);
+    // Built-in subcommands reject table output and column selectors (usage error).
+    assert(parse(["extension", "remove", "e", "--columns=name"]).kind == Kind.error);
+    assert(parse(["extension", "list", "--table-columns="]).kind == Kind.error);
+    assert(parse(["profile", "remove", "p", "--columns=name"]).kind == Kind.error);
+    assert(parse(["profile", "list", "--output=table"]).kind == Kind.error);
+    assert(parse(["extension", "list", "--output=table:a"]).kind == Kind.error);
+    assert(parse(["list", "profiles", "--output", "table"]).kind == Kind.error);
 
     auto n = parse(["cluster"]);
     assert(n.kind == Kind.helpNs);

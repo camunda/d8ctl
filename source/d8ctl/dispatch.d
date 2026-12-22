@@ -154,7 +154,10 @@ string invoke(Transport client, const ref Result r, string headersJson = null, s
     if (r.flags.table)
     {
         // Known non-JSON (XML, octet-stream): fail before a write can land.
-        if ((c.kind != "json" && c.kind != "text") || c.nonJsonResponse)
+        if (c.nonJsonResponse)
+            throw new UsageException("--output=table does not apply to " ~ c.operationId
+                ~ " (its success response media type is not JSON).");
+        if (c.kind != "json" && c.kind != "text")
             throw new UsageException("--output=table does not apply to " ~ c.operationId
                 ~ " (its response is " ~ c.kind ~ ", not JSON).");
         // --fields trims the response before rendering, so it could drop the
