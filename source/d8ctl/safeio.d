@@ -194,6 +194,8 @@ unittest
 /// after its work succeeded. Nothing left to clean up at exit outlives the
 /// process (memory, sockets and file descriptors go with it), and output is
 /// flushed here, so skipping the teardown loses nothing.
+/// POSIX only in practice: on Windows the SDK's `camunda.winhttp` module
+/// destructor deletes persisted mTLS CNG keys, so `main` returns normally.
 /// `@trusted`: `fflush(null)` and `_Exit` take no pointers from the caller.
 noreturn exitNow(int status) @trusted nothrow @nogc
 {
@@ -204,8 +206,9 @@ noreturn exitNow(int status) @trusted nothrow @nogc
     _Exit(status);
 }
 
-version (unittest)
+version (unittest) version (Posix)
 {
+    /// Not on Windows: the SDK's WinHTTP module destructor must run there.
     /// The test binary ends through `exitNow` too: druntime's default runner
     /// returns to `rt_term`, which crashed with SDK I/O threads still alive
     /// (#60). The tests run by druntime's own runner; only the exit differs.
