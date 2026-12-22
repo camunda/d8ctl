@@ -1,3 +1,10 @@
+## [0.18.1](https://github.com/camunda/d8ctl/compare/v0.18.0...v0.18.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* accept a list of fields and dotted paths in x-idempotency-key ([#65](https://github.com/camunda/d8ctl/issues/65)) ([c6e7067](https://github.com/camunda/d8ctl/commit/c6e7067074fd5fd62ee5b4b99c999cd31384498b)), closes [#64](https://github.com/camunda/d8ctl/issues/64)
+
 # [0.18.0](https://github.com/camunda/d8ctl/compare/v0.17.1...v0.18.0) (2026-12-22)
 
 
