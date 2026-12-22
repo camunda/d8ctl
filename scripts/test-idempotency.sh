@@ -80,6 +80,13 @@ expect "not applied: two POSTs" "$(count 'POST /api/runs')" 2
 has "not applied: write response on stdout" "$dir/out" '"started"'
 has "not applied: reported on stderr" "$dir/err" "not applied"
 
+# 2b. --output=table on a keyed write is refused before anything is sent.
+reset
+d8 idem run start --issue=o/r#3 --output=table
+[ "$status" != 0 ] && echo "ok   table: refused" || { echo "FAIL table: exit 0"; fail=1; }
+expect "table: nothing sent" "$(count 'POST /api/runs')" 0
+has "table: reason" "$dir/err" "x-idempotency-key"
+
 # 3. No extension: today's behaviour (retries, then "may have been applied").
 reset
 d8 idem plain start --issue=x

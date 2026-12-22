@@ -171,6 +171,11 @@ string invoke(Transport client, const ref Result r, string headersJson = null, s
         // very values the table shows: --columns is the table's selection.
         if (r.flags.fields.length)
             throw new UsageException("--fields does not combine with --output=table; use --columns.");
+        // A keyed write may answer with its lookup's response (JSON/text, not
+        // validated against this item schema): refuse the table up front.
+        if (c.idempotency.field.length)
+            throw new UsageException("--output=table does not apply to " ~ c.operationId
+                ~ " (it has an x-idempotency-key, so its output may be the lookup response).");
         import d8ctl.output : validateColumns;
 
         validateColumns(c, columns);

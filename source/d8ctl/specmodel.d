@@ -1175,14 +1175,9 @@ private void responseModel(Spec spec, ref OpInfo op, out string target, out stri
     {
         target = "multi";
         fields = arrays;
-        foreach (i, n; flat.names)
-        {
-            ModelResponseField env = all[i];
-            foreach (a; arrays)
-                if (a.name == n)
-                    env = a;
-            envelope ~= env;
-        }
+        // `all` already holds every expanded envelope field (arrays included)
+        // in declaration order: no per-array rescan.
+        envelope = all;
         return;
     }
     target = "object";
