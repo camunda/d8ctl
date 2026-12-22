@@ -146,6 +146,7 @@ int run(string[] args, Dirs dirs)
             auto previewHeaders = conn.overrides.get(headersKey,
                 environment.get(headersKey, null));
             writeResult(invoke(client, r, previewHeaders, null, prettyJson(r), stats, terminalColumns(stdOut)));
+            idempotencyWarning(r, stats);
             return 0;
         }
         catch (Exception e)
@@ -367,7 +368,7 @@ Failure classify(Exception e, string operation, const RetryStats callStats = nul
     Failure f;
     f.message = e.msg;
     f.operation = operation;
-    if (stats !is null && stats.retried)
+    if (stats !is null && (stats.retried || stats.idempotency.length))
     {
         f.attempts = stats.attempts;
         f.elapsedMs = stats.elapsedMs;
@@ -431,8 +432,28 @@ private int invokeExtension(Dirs dirs, const ref Sources sources, const ref Resu
     auto client = countedTransport(overrides, stats, (string[string] o) => extensionTransport(o));
     client.userAgent = "d8ctl/" ~ cliVersion;
     auto previewHeaders = overrides.get(headersKey, null);
-    writeResult(invoke(client, r, previewHeaders, base, prettyJson(r), stats, terminalColumns(stdOut)));
+    // An x-idempotency-key lookup (#42) resolves its own server from the full
+    // extension base: the write's base may have dropped (root write) or kept
+    // (API write) the path the lookup needs.
+    Transport lookupClient;
+    if (r.command !is null && r.command.idempotency.field.length)
+    {
+        auto lookupBase = r.command.idempotency.lookupRootServer ? originOf(fullBase) : fullBase;
+        lookupClient = extensionTransport(extensionConnection(sources, profileName, r.flags.config,
+            r.flags.headers, lookupBase));
+        lookupClient.userAgent = "d8ctl/" ~ cliVersion;
+    }
+    writeResult(invoke(client, r, previewHeaders, base, prettyJson(r), stats, terminalColumns(stdOut), lookupClient));
+    idempotencyWarning(r, stats);
     return 0;
+}
+
+/// After a successful call that resolved an ambiguous failure through its
+/// `x-idempotency-key` lookup (#42), say how on stderr.
+private void idempotencyWarning(const ref Result r, const RetryStats stats)
+{
+    if (stats.idempotency.length)
+        warn(r, "request failed ambiguously; idempotency key " ~ stats.idempotency);
 }
 
 unittest

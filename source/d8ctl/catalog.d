@@ -15,7 +15,7 @@ import d8ctl.util : eqIgnoreCase;
 import std.algorithm : canFind, map, sort, uniq;
 import std.array : array;
 
-public import d8ctl.generated.catalog : BodyField, BodyVariant, Command, ParamField, ResponseField, catalog, catalogOperationCount, catalogSpecHash;
+public import d8ctl.generated.catalog : BodyField, BodyVariant, Command, IdempotencyKey, ParamField, ResponseField, catalog, catalogOperationCount, catalogSpecHash;
 
 /// Copy a model row into a `Command` (the generated table's row type).
 Command toCommand(const ref ModelCommand c)
@@ -55,6 +55,9 @@ Command toCommand(const ref ModelCommand c)
         r.tableFields ~= toResponseField(f);
     r.nonJsonResponse = c.nonJsonResponse;
     r.tableSelection = c.tableSelection;
+    with (c.idempotency)
+        r.idempotency = IdempotencyKey(field, lookup, lookupParam, lookupMethod, lookupPath,
+            lookupParamInPath, lookupKind, lookupRootServer);
     return r;
 }
 

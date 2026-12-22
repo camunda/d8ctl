@@ -90,6 +90,22 @@ struct Command
     bool nonJsonResponse;
     /// The envelope's only open-object array: the table's rows (`--fields` keeps `object`).
     string tableSelection;
+    /// `x-idempotency-key` (d8ctl#42); `field` empty = none.
+    IdempotencyKey idempotency;
+}
+
+/// `x-idempotency-key` (d8ctl#42): the input holding the key and the resolved
+/// lookup operation that says whether a request with that key was applied.
+struct IdempotencyKey
+{
+    string field;
+    string lookup;
+    string lookupParam;
+    string lookupMethod;
+    string lookupPath;
+    bool lookupParamInPath;
+    string lookupKind;
+    bool lookupRootServer;
 }
 
 /// A path or query parameter (d8ctl#39). `location` is `path` or `query`;
@@ -143,6 +159,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchAgentDefinitions",
@@ -173,6 +190,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "createAgentInstance",
@@ -203,6 +221,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getAgentInstance",
@@ -233,6 +252,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "updateAgentInstance",
@@ -263,6 +283,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchAgentInstances",
@@ -293,6 +314,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchAgentInstanceHistory",
@@ -323,6 +345,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchAuditLogs",
@@ -353,6 +376,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getAuditLog",
@@ -383,6 +407,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getAuthentication",
@@ -413,6 +438,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchOwnAuthorizations",
@@ -443,6 +469,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "createAuthorization",
@@ -473,6 +500,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchAuthorizations",
@@ -503,6 +531,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getAuthorization",
@@ -533,6 +562,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "updateAuthorization",
@@ -563,6 +593,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "deleteAuthorization",
@@ -593,6 +624,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "listRuntimeBackups",
@@ -623,6 +655,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "takeRuntimeBackup",
@@ -653,6 +686,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getRuntimeBackupState",
@@ -683,6 +717,7 @@ immutable Command[] catalog = [
         [ResponseField("checkpointStates", "array", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)]), ResponseField("backupStates", "array", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("firstLogPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)]), ResponseField("ranges", "array", [ResponseField("partitionId", "integer", null), ResponseField("start", "object", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("firstLogPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)]), ResponseField("end", "object", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("firstLogPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)])])],
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "deleteRuntimeBackupState",
@@ -713,6 +748,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "syncRuntimeBackupState",
@@ -743,6 +779,7 @@ immutable Command[] catalog = [
         [ResponseField("checkpointStates", "array", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)]), ResponseField("backupStates", "array", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("firstLogPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)]), ResponseField("ranges", "array", [ResponseField("partitionId", "integer", null), ResponseField("start", "object", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("firstLogPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)]), ResponseField("end", "object", [ResponseField("checkpointId", "integer", null), ResponseField("checkpointType", "string", null), ResponseField("partitionId", "integer", null), ResponseField("checkpointPosition", "integer", null), ResponseField("firstLogPosition", "integer", null), ResponseField("checkpointTimestamp", "string", null)])])],
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getRuntimeBackup",
@@ -773,6 +810,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "deleteRuntimeBackup",
@@ -803,6 +841,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "listHistoryBackups",
@@ -833,6 +872,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "takeHistoryBackup",
@@ -863,6 +903,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getHistoryBackup",
@@ -893,6 +934,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "deleteHistoryBackup",
@@ -923,6 +965,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchBatchOperationItems",
@@ -953,6 +996,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchBatchOperations",
@@ -983,6 +1027,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getBatchOperation",
@@ -1013,6 +1058,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "cancelBatchOperation",
@@ -1043,6 +1089,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "resumeBatchOperation",
@@ -1073,6 +1120,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "suspendBatchOperation",
@@ -1103,6 +1151,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getClock",
@@ -1133,6 +1182,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "pinClock",
@@ -1163,6 +1213,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "addClock",
@@ -1193,6 +1244,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "resetClock",
@@ -1223,6 +1275,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "createGlobalClusterVariable",
@@ -1253,6 +1306,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getGlobalClusterVariable",
@@ -1283,6 +1337,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "updateGlobalClusterVariable",
@@ -1313,6 +1368,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "deleteGlobalClusterVariable",
@@ -1343,6 +1399,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchClusterVariables",
@@ -1373,6 +1430,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "createTenantClusterVariable",
@@ -1403,6 +1461,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getTenantClusterVariable",
@@ -1433,6 +1492,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "updateTenantClusterVariable",
@@ -1463,6 +1523,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "deleteTenantClusterVariable",
@@ -1493,6 +1554,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "evaluateConditionals",
@@ -1523,6 +1585,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchCorrelatedMessageSubscriptions",
@@ -1553,6 +1616,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "evaluateDecision",
@@ -1583,6 +1647,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchDecisionDefinitions",
@@ -1613,6 +1678,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getDecisionDefinition",
@@ -1643,6 +1709,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getDecisionDefinitionXML",
@@ -1673,6 +1740,7 @@ immutable Command[] catalog = [
         null,
         true,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchDecisionInstances",
@@ -1703,6 +1771,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getDecisionInstance",
@@ -1733,6 +1802,7 @@ immutable Command[] catalog = [
         [ResponseField("businessId", "string", null), ResponseField("decisionDefinitionId", "string", null), ResponseField("decisionDefinitionKey", "string", null), ResponseField("decisionDefinitionName", "string", null), ResponseField("decisionDefinitionType", "string", null), ResponseField("decisionDefinitionVersion", "integer", null), ResponseField("decisionEvaluationInstanceKey", "string", null), ResponseField("decisionEvaluationKey", "string", null), ResponseField("elementInstanceKey", "string", null), ResponseField("evaluationDate", "string", null), ResponseField("evaluationFailure", "string", null), ResponseField("processDefinitionKey", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("result", "string", null), ResponseField("rootDecisionDefinitionKey", "string", null), ResponseField("rootProcessInstanceKey", "string", null), ResponseField("state", "string", null), ResponseField("storageOrdinal", "integer", null), ResponseField("tenantId", "string", null), ResponseField("evaluatedInputs", "array", [ResponseField("inputId", "string", null), ResponseField("inputName", "string", null), ResponseField("inputValue", "string", null)]), ResponseField("matchedRules", "array", [ResponseField("ruleId", "string", null), ResponseField("ruleIndex", "integer", null), ResponseField("evaluatedOutputs", "array", [ResponseField("outputId", "string", null), ResponseField("outputName", "string", null), ResponseField("outputValue", "string", null), ResponseField("ruleId", "string", null), ResponseField("ruleIndex", "integer", null)])])],
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "deleteDecisionInstance",
@@ -1763,6 +1833,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "deleteDecisionInstancesBatchOperation",
@@ -1793,6 +1864,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchDecisionRequirements",
@@ -1823,6 +1895,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getDecisionRequirements",
@@ -1853,6 +1926,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getDecisionRequirementsXML",
@@ -1883,6 +1957,7 @@ immutable Command[] catalog = [
         null,
         true,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "createDeployment",
@@ -1913,6 +1988,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "createDocument",
@@ -1943,6 +2019,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "createDocuments",
@@ -1973,6 +2050,7 @@ immutable Command[] catalog = [
         [ResponseField("failedDocuments", "array", [ResponseField("fileName", "string", null), ResponseField("status", "integer", null), ResponseField("title", "string", null), ResponseField("detail", "string", null)]), ResponseField("createdDocuments", "array", [ResponseField("camunda.document.type", "string", null), ResponseField("storeId", "string", null), ResponseField("documentId", "string", null), ResponseField("contentHash", "string", null), ResponseField("metadata", "object", [ResponseField("contentType", "string", null), ResponseField("fileName", "string", null), ResponseField("expiresAt", "string", null), ResponseField("size", "integer", null), ResponseField("processDefinitionId", "string", null), ResponseField("processInstanceKey", "string", null), ResponseField("customProperties", "object", null)])])],
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getDocument",
@@ -2003,6 +2081,7 @@ immutable Command[] catalog = [
         null,
         true,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "deleteDocument",
@@ -2033,6 +2112,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "createDocumentLink",
@@ -2063,6 +2143,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "activateAdHocSubProcessActivities",
@@ -2093,6 +2174,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchElementInstanceWaitStates",
@@ -2123,6 +2205,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchElementInstances",
@@ -2153,6 +2236,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getElementInstance",
@@ -2183,6 +2267,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchElementInstanceIncidents",
@@ -2213,6 +2298,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "createElementInstanceVariables",
@@ -2243,6 +2329,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getExportingStatus",
@@ -2273,6 +2360,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "pauseExporting",
@@ -2303,6 +2391,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "resumeExporting",
@@ -2333,6 +2422,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "evaluateExpression",
@@ -2363,6 +2453,7 @@ immutable Command[] catalog = [
         [ResponseField("expression", "string", null), ResponseField("result", "json", null), ResponseField("warnings", "array", [ResponseField("message", "string", null)]), ResponseField("referencedSecrets", "array", [ResponseField("storeId", "string", null), ResponseField("secretName", "string", null)])],
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getFormByKey",
@@ -2393,6 +2484,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "createGlobalTaskListener",
@@ -2423,6 +2515,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getGlobalTaskListener",
@@ -2453,6 +2546,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "updateGlobalTaskListener",
@@ -2483,6 +2577,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "deleteGlobalTaskListener",
@@ -2513,6 +2608,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchGlobalTaskListeners",
@@ -2543,6 +2639,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "createGroup",
@@ -2573,6 +2670,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchGroups",
@@ -2603,6 +2701,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getGroup",
@@ -2633,6 +2732,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "updateGroup",
@@ -2663,6 +2763,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "deleteGroup",
@@ -2693,6 +2794,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchClientsForGroup",
@@ -2723,6 +2825,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "assignClientToGroup",
@@ -2753,6 +2856,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "unassignClientFromGroup",
@@ -2783,6 +2887,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchMappingRulesForGroup",
@@ -2813,6 +2918,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "assignMappingRuleToGroup",
@@ -2843,6 +2949,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "unassignMappingRuleFromGroup",
@@ -2873,6 +2980,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchRolesForGroup",
@@ -2903,6 +3011,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchUsersForGroup",
@@ -2933,6 +3042,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "assignUserToGroup",
@@ -2963,6 +3073,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "unassignUserFromGroup",
@@ -2993,6 +3104,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchIncidents",
@@ -3023,6 +3135,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getIncident",
@@ -3053,6 +3166,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "resolveIncident",
@@ -3083,6 +3197,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getProcessInstanceStatisticsByDefinition",
@@ -3113,6 +3228,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getProcessInstanceStatisticsByError",
@@ -3143,6 +3259,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "activateJobs",
@@ -3173,6 +3290,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchJobs",
@@ -3203,6 +3321,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "updateJob",
@@ -3233,6 +3352,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "completeJob",
@@ -3263,6 +3383,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "throwJobError",
@@ -3293,6 +3414,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "failJob",
@@ -3323,6 +3445,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "updateJobsBatchOperation",
@@ -3353,6 +3476,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getGlobalJobStatistics",
@@ -3383,6 +3507,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getJobTypeStatistics",
@@ -3413,6 +3538,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getJobWorkerStatistics",
@@ -3443,6 +3569,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getJobTimeSeriesStatistics",
@@ -3473,6 +3600,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getJobErrorStatistics",
@@ -3503,6 +3631,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getLicense",
@@ -3533,6 +3662,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "createMappingRule",
@@ -3563,6 +3693,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchMappingRule",
@@ -3593,6 +3724,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getMappingRule",
@@ -3623,6 +3755,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "updateMappingRule",
@@ -3653,6 +3786,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "deleteMappingRule",
@@ -3683,6 +3817,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchMessageSubscriptions",
@@ -3713,6 +3848,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "correlateMessage",
@@ -3743,6 +3879,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "publishMessage",
@@ -3773,6 +3910,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "createProbe",
@@ -3803,6 +3941,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "activateProbes",
@@ -3833,6 +3972,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "answerProbe",
@@ -3863,6 +4003,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "resumeProcessDefinitions",
@@ -3893,6 +4034,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchProcessDefinitions",
@@ -3923,6 +4065,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getProcessDefinitionMessageSubscriptionStatistics",
@@ -3953,6 +4096,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getProcessDefinitionInstanceStatistics",
@@ -3983,6 +4127,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "suspendProcessDefinitions",
@@ -4013,6 +4158,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getProcessDefinition",
@@ -4043,6 +4189,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getStartProcessForm",
@@ -4073,6 +4220,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getProcessDefinitionStatistics",
@@ -4103,6 +4251,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchProcessDefinitionVariableNames",
@@ -4133,6 +4282,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getProcessDefinitionXML",
@@ -4163,6 +4313,7 @@ immutable Command[] catalog = [
         null,
         true,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getProcessDefinitionInstanceVersionStatistics",
@@ -4193,6 +4344,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "createProcessInstance",
@@ -4223,6 +4375,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "cancelProcessInstancesBatchOperation",
@@ -4253,6 +4406,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "deleteProcessInstancesBatchOperation",
@@ -4283,6 +4437,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "resolveIncidentsBatchOperation",
@@ -4313,6 +4468,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "migrateProcessInstancesBatchOperation",
@@ -4343,6 +4499,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "modifyProcessInstancesBatchOperation",
@@ -4373,6 +4530,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "resumeProcessInstancesBatchOperation",
@@ -4403,6 +4561,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchProcessInstances",
@@ -4433,6 +4592,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "suspendProcessInstancesBatchOperation",
@@ -4463,6 +4623,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getProcessInstance",
@@ -4493,6 +4654,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "assignProcessInstanceBusinessId",
@@ -4523,6 +4685,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getProcessInstanceCallHierarchy",
@@ -4553,6 +4716,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "cancelProcessInstance",
@@ -4583,6 +4747,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "deleteProcessInstance",
@@ -4613,6 +4778,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "resolveProcessInstanceIncidents",
@@ -4643,6 +4809,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchProcessInstanceIncidents",
@@ -4673,6 +4840,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "migrateProcessInstance",
@@ -4703,6 +4871,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "modifyProcessInstance",
@@ -4733,6 +4902,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "resumeProcessInstance",
@@ -4763,6 +4933,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getProcessInstanceSequenceFlows",
@@ -4793,6 +4964,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getProcessInstanceStatistics",
@@ -4823,6 +4995,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getProcessInstanceWaitStateStatistics",
@@ -4853,6 +5026,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "suspendProcessInstance",
@@ -4883,6 +5057,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchResources",
@@ -4913,6 +5088,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getResource",
@@ -4943,6 +5119,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getResourceContent",
@@ -4973,6 +5150,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getResourceContentBinary",
@@ -5003,6 +5181,7 @@ immutable Command[] catalog = [
         null,
         true,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "deleteResource",
@@ -5033,6 +5212,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "createRole",
@@ -5063,6 +5243,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchRoles",
@@ -5093,6 +5274,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getRole",
@@ -5123,6 +5305,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "updateRole",
@@ -5153,6 +5336,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "deleteRole",
@@ -5183,6 +5367,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchClientsForRole",
@@ -5213,6 +5398,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "assignRoleToClient",
@@ -5243,6 +5429,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "unassignRoleFromClient",
@@ -5273,6 +5460,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchGroupsForRole",
@@ -5303,6 +5491,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "assignRoleToGroup",
@@ -5333,6 +5522,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "unassignRoleFromGroup",
@@ -5363,6 +5553,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchMappingRulesForRole",
@@ -5393,6 +5584,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "assignRoleToMappingRule",
@@ -5423,6 +5615,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "unassignRoleFromMappingRule",
@@ -5453,6 +5646,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchUsersForRole",
@@ -5483,6 +5677,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "assignRoleToUser",
@@ -5513,6 +5708,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "unassignRoleFromUser",
@@ -5543,6 +5739,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "resolveSecrets",
@@ -5573,6 +5770,7 @@ immutable Command[] catalog = [
         [ResponseField("resolved", "array", [ResponseField("reference", "string", null), ResponseField("value", "string", null)]), ResponseField("errors", "array", [ResponseField("reference", "string", null), ResponseField("code", "string", null), ResponseField("message", "string", null)])],
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "listSecrets",
@@ -5603,6 +5801,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "createAdminUser",
@@ -5633,6 +5832,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "broadcastSignal",
@@ -5663,6 +5863,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getStatus",
@@ -5693,6 +5894,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getUsageMetrics",
@@ -5723,6 +5925,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getSystemConfiguration",
@@ -5753,6 +5956,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "createTenant",
@@ -5783,6 +5987,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchTenants",
@@ -5813,6 +6018,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getTenant",
@@ -5843,6 +6049,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "updateTenant",
@@ -5873,6 +6080,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "deleteTenant",
@@ -5903,6 +6111,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchClientsForTenant",
@@ -5933,6 +6142,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "assignClientToTenant",
@@ -5963,6 +6173,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "unassignClientFromTenant",
@@ -5993,6 +6204,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchGroupIdsForTenant",
@@ -6023,6 +6235,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "assignGroupToTenant",
@@ -6053,6 +6266,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "unassignGroupFromTenant",
@@ -6083,6 +6297,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchMappingRulesForTenant",
@@ -6113,6 +6328,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "assignMappingRuleToTenant",
@@ -6143,6 +6359,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "unassignMappingRuleFromTenant",
@@ -6173,6 +6390,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchRolesForTenant",
@@ -6203,6 +6421,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "assignRoleToTenant",
@@ -6233,6 +6452,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "unassignRoleFromTenant",
@@ -6263,6 +6483,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchUsersForTenant",
@@ -6293,6 +6514,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "assignUserToTenant",
@@ -6323,6 +6545,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "unassignUserFromTenant",
@@ -6353,6 +6576,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getTopology",
@@ -6383,6 +6607,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "changeClusterMode",
@@ -6413,6 +6638,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getRestoreStatus",
@@ -6443,6 +6669,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "restore",
@@ -6473,6 +6700,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getClusterExportingStatus",
@@ -6503,6 +6731,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "pauseClusterExporting",
@@ -6533,6 +6762,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "resumeClusterExporting",
@@ -6563,6 +6793,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "listRuntimeBackupsAsClusterAdmin",
@@ -6593,6 +6824,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "takeRuntimeBackupAsClusterAdmin",
@@ -6623,6 +6855,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getRuntimeBackupStateAsClusterAdmin",
@@ -6653,6 +6886,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "deleteRuntimeBackupStateAsClusterAdmin",
@@ -6683,6 +6917,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "syncRuntimeBackupStateAsClusterAdmin",
@@ -6713,6 +6948,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getRuntimeBackupAsClusterAdmin",
@@ -6743,6 +6979,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "deleteRuntimeBackupAsClusterAdmin",
@@ -6773,6 +7010,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "listHistoryBackupsAsClusterAdmin",
@@ -6803,6 +7041,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "takeHistoryBackupAsClusterAdmin",
@@ -6833,6 +7072,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getHistoryBackupAsClusterAdmin",
@@ -6863,6 +7103,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "deleteHistoryBackupAsClusterAdmin",
@@ -6893,6 +7134,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "changeClusterModeAsClusterAdmin",
@@ -6923,6 +7165,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getClusterRebalance",
@@ -6953,6 +7196,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "triggerClusterRebalance",
@@ -6983,6 +7227,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "cancelClusterRebalance",
@@ -7013,6 +7258,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "restoreAsClusterAdmin",
@@ -7043,6 +7289,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getClusterStatus",
@@ -7073,6 +7320,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getClusterUpgradeStatus",
@@ -7103,6 +7351,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getClusterTopology",
@@ -7133,6 +7382,7 @@ immutable Command[] catalog = [
         [ResponseField("brokers", "array", [ResponseField("brokerId", "string", null), ResponseField("host", "string", null), ResponseField("port", "integer", null), ResponseField("version", "string", null)]), ResponseField("clusterId", "string", null), ResponseField("clusterSize", "integer", null), ResponseField("gatewayVersion", "string", null), ResponseField("physicalTenants", "array", [ResponseField("physicalTenantId", "string", null), ResponseField("partitionsCount", "integer", null), ResponseField("replicationFactor", "integer", null), ResponseField("lastCompletedChangeId", "string", null), ResponseField("brokers", "array", [ResponseField("brokerId", "string", null), ResponseField("partitions", "array", [ResponseField("partitionId", "integer", null), ResponseField("role", "string", null), ResponseField("health", "string", null), ResponseField("state", "string", null)])])])],
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "createUser",
@@ -7163,6 +7413,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchUsers",
@@ -7193,6 +7444,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getUser",
@@ -7223,6 +7475,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "updateUser",
@@ -7253,6 +7506,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "deleteUser",
@@ -7283,6 +7537,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchUserTasks",
@@ -7313,6 +7568,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getUserTask",
@@ -7343,6 +7599,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "updateUserTask",
@@ -7373,6 +7630,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "unassignUserTask",
@@ -7403,6 +7661,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "assignUserTask",
@@ -7433,6 +7692,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchUserTaskAuditLogs",
@@ -7463,6 +7723,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "completeUserTask",
@@ -7493,6 +7754,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchUserTaskEffectiveVariables",
@@ -7523,6 +7785,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getUserTaskForm",
@@ -7553,6 +7816,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "lookupUserTask",
@@ -7583,6 +7847,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchUserTaskVariables",
@@ -7613,6 +7878,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchVariableHistory",
@@ -7643,6 +7909,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getVariableHistoryItem",
@@ -7673,6 +7940,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "searchVariables",
@@ -7703,6 +7971,7 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
     Command(
         "getVariable",
@@ -7733,5 +8002,6 @@ immutable Command[] catalog = [
         null,
         false,
         "",
+        IdempotencyKey.init,
     ),
 ];

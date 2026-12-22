@@ -30,6 +30,7 @@ lint:
 test-wire:
 	dub build -q
 	./scripts/test-wire.sh ./d8ctl
+	./scripts/test-idempotency.sh ./d8ctl
 
 build:
 	dub build -b release

@@ -207,3 +207,62 @@ unittest
     assert(!isTerminal(f), "a regular file is not a terminal");
     assert(terminalColumns(f) == 0, "a regular file has no width");
 }
+
+/// End the process with `status` once C stdio is flushed, without druntime's
+/// termination or the `atexit` handlers (#60).
+///
+/// The SDK's HTTP engine (`camunda-orchestration-sdk:runtime`) serves
+/// requests from a daemon I/O thread that idles in `curl_multi_poll` for up
+/// to 5 s after the last request, and the SDK has no call that stops it.
+/// Returning from `main` tears the runtime down under it: `rt_term`
+/// suspends and then frees the thread records while that thread may be in
+/// druntime's suspend handler, and libc's `atexit` handlers run
+/// `OPENSSL_cleanup` (and std.net.curl's `curl_global_cleanup`) while it may
+/// still be inside libcurl. Either way the process can die with SIGSEGV
+/// after its work succeeded. Nothing left to clean up at exit outlives the
+/// process (memory, sockets and file descriptors go with it), and output is
+/// flushed here, so skipping the teardown loses nothing.
+/// POSIX only in practice: on Windows the SDK's `camunda.winhttp` module
+/// destructor deletes persisted mTLS CNG keys, so `main` returns normally.
+/// `@trusted`: `fflush(null)` and `_Exit` take no pointers from the caller.
+noreturn exitNow(int status) @trusted nothrow @nogc
+{
+    import core.stdc.stdio : fflush;
+    import core.stdc.stdlib : _Exit;
+
+    fflush(null);
+    _Exit(status);
+}
+
+version (unittest) version (Posix)
+{
+    /// Not on Windows: the SDK's WinHTTP module destructor must run there.
+    /// The test binary ends through `exitNow` too: druntime's default runner
+    /// returns to `rt_term`, which crashed with SDK I/O threads still alive
+    /// (#60). The tests run by druntime's own runner; only the exit differs.
+    /// `@trusted`: sets a druntime hook to a function that takes nothing.
+    shared static this() @trusted
+    {
+        import core.runtime : Runtime;
+
+        Runtime.extendedModuleUnitTester = &testThenExit;
+    }
+
+    /// `@trusted`: swaps the druntime hook back and calls the default runner.
+    private auto testThenExit() @trusted
+    {
+        import core.runtime : Runtime, runModuleUnitTests;
+        import core.stdc.stdio : printf;
+
+        Runtime.extendedModuleUnitTester = null; // the default runner, not us again
+        auto r = runModuleUnitTests();
+        if (r.runMain)
+            return r;
+        if (r.passed == r.executed)
+            printf("%d modules passed unittests\n", cast(int) r.executed);
+        else
+            printf("%d/%d modules FAILED unittests\n", cast(int)(r.executed - r.passed),
+                cast(int) r.executed);
+        exitNow(r.passed == r.executed ? 0 : 1);
+    }
+}
