@@ -1,3 +1,10 @@
+# [0.17.0](https://github.com/camunda/d8ctl/compare/v0.16.1...v0.17.0) (2026-12-22)
+
+
+### Features
+
+* safe retry for x-idempotency-key operations ([#57](https://github.com/camunda/d8ctl/issues/57)) ([bd057ef](https://github.com/camunda/d8ctl/commit/bd057ef417f50cc0510513fdc80fc10b64ab4529)), closes [#42](https://github.com/camunda/d8ctl/issues/42)
+
 ## [0.16.1](https://github.com/camunda/d8ctl/compare/v0.16.0...v0.16.1) (2026-12-22)
 
 
