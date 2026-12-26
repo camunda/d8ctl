@@ -1,3 +1,10 @@
+# [0.19.0](https://github.com/camunda/d8ctl/compare/v0.18.1...v0.19.0) (2026-12-26)
+
+
+### Features
+
+* send NANO_AGENT_ID as X-Nano-Agent-Id on extension operations ([#68](https://github.com/camunda/d8ctl/issues/68)) ([5b31716](https://github.com/camunda/d8ctl/commit/5b31716129ad3bf05718e83566a56633687775b0))
+
 ## [0.18.1](https://github.com/camunda/d8ctl/compare/v0.18.0...v0.18.1) (2026-12-22)
 
 
