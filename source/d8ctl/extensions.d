@@ -494,7 +494,7 @@ string applyAgentId(ref string[string] o, string agentId, bool withProfile)
         return null;
     if (!isValidAgentId(agentId))
         return agentIdEnv ~ " is not 1-128 characters from [A-Za-z0-9._:/@-]; "
-            ~ agentIdHeader ~ " not sent";
+            ~ "its value is ignored";
     auto hs = headersFromJson(o.get(headersKey, null));
     foreach (h; hs)
         if (h.name.toLower == agentIdHeader.toLower)
