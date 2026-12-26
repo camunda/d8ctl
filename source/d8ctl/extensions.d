@@ -459,6 +459,84 @@ string[string] extensionConnection(const ref Sources s, string profileName,
     return o;
 }
 
+/// The caller-label header (#67): `NANO_AGENT_ID` → `X-Nano-Agent-Id`.
+enum agentIdEnv = "NANO_AGENT_ID";
+/// ditto
+enum agentIdHeader = "X-Nano-Agent-Id";
+
+/// True when `v` is 1 to 128 characters from `[A-Za-z0-9._:/@-]`.
+bool isValidAgentId(string v) pure nothrow @nogc
+{
+    if (v.length < 1 || v.length > 128)
+        return false;
+    foreach (c; v)
+    {
+        const ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+            || c == '.' || c == '_' || c == ':' || c == '/' || c == '@' || c == '-';
+        if (!ok)
+            return false;
+    }
+    return true;
+}
+
+/// Add `X-Nano-Agent-Id: <agentId>` to extension overrides `o` (#67). A
+/// label, not a credential. Only for an extension that receives a profile's
+/// headers (`withProfile`): one called with no profile gets no ambient
+/// headers, so it gets none of this either. Unset/empty changes nothing; an
+/// explicitly configured header of that name (any case) wins; an invalid
+/// value is left out with a warning (returned, never thrown).
+string applyAgentId(ref string[string] o, string agentId, bool withProfile)
+{
+    import d8ctl.profiles : headersFromJson;
+    import std.uni : toLower;
+
+    if (!withProfile || !agentId.length)
+        return null;
+    if (!isValidAgentId(agentId))
+        return agentIdEnv ~ " is not 1-128 characters from [A-Za-z0-9._:/@-]; "
+            ~ "its value is ignored";
+    auto hs = headersFromJson(o.get(headersKey, null));
+    foreach (h; hs)
+        if (h.name.toLower == agentIdHeader.toLower)
+            return null;
+    o[headersKey] = headersToJson(hs ~ Header(agentIdHeader, agentId));
+    return null;
+}
+
+unittest
+{
+    import d8ctl.profiles : headersFromJson;
+
+    assert(isValidAgentId("nano-coder/worker-1@x:2.0_a"));
+    assert(!isValidAgentId(""));
+    assert(!isValidAgentId("has space"));
+    assert(!isValidAgentId("a\nb"));
+    char[129] big = 'a';
+    assert(!isValidAgentId(big.idup));
+    assert(isValidAgentId(big[0 .. 128].idup));
+
+    string[string] o = [headersKey: "{}"];
+    // Set.
+    assert(applyAgentId(o, "agent-1", true) is null);
+    assert(headersFromJson(o[headersKey]) == [Header(agentIdHeader, "agent-1")]);
+    // Unset: unchanged.
+    string[string] u = [headersKey: `{"A":"1"}`];
+    assert(applyAgentId(u, null, true) is null);
+    assert(u[headersKey] == `{"A":"1"}`);
+    // Invalid: left out, warned.
+    string[string] bad = [headersKey: "{}"];
+    assert(applyAgentId(bad, "no spaces", true).length);
+    assert(bad[headersKey] == "{}");
+    // Explicitly configured wins, case-insensitively.
+    string[string] ex = [headersKey: `{"x-nano-agent-id":"mine"}`];
+    assert(applyAgentId(ex, "agent-1", true) is null);
+    assert(headersFromJson(ex[headersKey]) == [Header("x-nano-agent-id", "mine")]);
+    // No profile (no ambient headers): not sent.
+    string[string] np = [headersKey: "{}"];
+    assert(applyAgentId(np, "agent-1", false) is null);
+    assert(np[headersKey] == "{}");
+}
+
 /// Resolve the auth strategy from `o` (profile + switches) alone and pin it,
 /// so `Transport.fromEnv` can never pick up ambient credentials: an explicit
 /// strategy wins; otherwise client credentials mean OAUTH, basic credentials

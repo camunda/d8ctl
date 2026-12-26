@@ -98,4 +98,10 @@ run "--camunda-rest-address=$url/v2" --header 'x-foo: cli' cluster topology get
 expect "--header overrides env header case-insensitively (one X-Foo)" "$(header X-Foo)" "cli"
 extra_env=()
 
+# 4. NANO_AGENT_ID (#67) is for extension operations only: a Camunda API call never sends it.
+extra_env=("NANO_AGENT_ID=agent-1")
+run --profile wire cluster topology get
+expect "NANO_AGENT_ID not sent on a Camunda API call" "$(header X-Nano-Agent-Id)" ""
+extra_env=()
+
 exit $fail

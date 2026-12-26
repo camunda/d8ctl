@@ -429,6 +429,11 @@ private int invokeExtension(Dirs dirs, const ref Sources sources, const ref Resu
     auto base = r.command !is null && r.command.rootServer ? originOf(fullBase) : fullBase;
     auto overrides = extensionConnection(sources, profileName, r.flags.config,
         r.flags.headers, base);
+    // X-Nano-Agent-Id (#67): extension operations only, never the Camunda
+    // API or spec downloads.
+    const agentId = environment.get(agentIdEnv, null);
+    if (auto w = applyAgentId(overrides, agentId, profileName.length > 0))
+        warn(r, w);
     auto client = countedTransport(overrides, stats, (string[string] o) => extensionTransport(o));
     client.userAgent = "d8ctl/" ~ cliVersion;
     auto previewHeaders = overrides.get(headersKey, null);
@@ -439,8 +444,10 @@ private int invokeExtension(Dirs dirs, const ref Sources sources, const ref Resu
     if (r.command !is null && r.command.idempotency.fields.length)
     {
         auto lookupBase = r.command.idempotency.lookupRootServer ? originOf(fullBase) : fullBase;
-        lookupClient = extensionTransport(extensionConnection(sources, profileName, r.flags.config,
-            r.flags.headers, lookupBase));
+        auto lookupOverrides = extensionConnection(sources, profileName, r.flags.config,
+            r.flags.headers, lookupBase);
+        applyAgentId(lookupOverrides, agentId, profileName.length > 0);
+        lookupClient = extensionTransport(lookupOverrides);
         lookupClient.userAgent = "d8ctl/" ~ cliVersion;
     }
     writeResult(invoke(client, r, previewHeaders, base, prettyJson(r), stats, terminalColumns(stdOut), lookupClient));
