@@ -366,6 +366,16 @@ profile / `--camunda-default-headers` > env. They are applied last, so they
 may replace `Authorization` (as in c8ctl), and are never sent to the OAuth
 token endpoint. Values are masked in `profile show` and `--dry-run`.
 
+**Caller label (`NANO_AGENT_ID`).** When `NANO_AGENT_ID` is set, its value is
+sent as `X-Nano-Agent-Id` on extension operations, so a server can tell agents
+and scripts that share credentials apart. It is a label, not a credential.
+It is never sent to the Camunda API or on spec downloads, and like other
+headers it reaches an extension only when a profile is selected for it (an
+extension called with no profile gets no ambient headers). An explicitly
+configured `X-Nano-Agent-Id` header wins. The value must be 1-128 characters
+from `[A-Za-z0-9._:/@-]`; otherwise it is left out with a warning on stderr.
+`--dry-run` lists it like other custom headers.
+
 ```sh
 d8ctl --header 'X-Api-Key: …' cluster topology get
 d8ctl profile add gw --camunda-rest-address=https://gw/v2 --header 'X-Api-Key: …'
