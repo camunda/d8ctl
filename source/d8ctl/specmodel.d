@@ -788,7 +788,10 @@ private string kindOf(ref OpInfo op)
     return "json";
 }
 
-private ModelField[] bodyFieldsOf(Spec spec, ref OpInfo op, out ModelVariant[] variants)
+/// `arrayFields` names the fields whose schema accepts a JSON array: a field's
+/// `json` kind covers objects and unions too.
+private ModelField[] bodyFieldsOf(Spec spec, ref OpInfo op, out ModelVariant[] variants,
+    out string[] arrayFields)
 {
     import std.algorithm.searching : canFind;
 
@@ -812,6 +815,8 @@ private ModelField[] bodyFieldsOf(Spec spec, ref OpInfo op, out ModelVariant[] v
         bool[string] seenEnum;
         fields ~= ModelField(n, classifyProp(spec, p), (n in flat.required) !is null,
             cleanDoc(p.get("description").orS("")), enumValues(spec, p, seenEnum));
+        if (acceptsArray(spec, p, null))
+            arrayFields ~= n;
     }
     return fields;
 }
@@ -894,6 +899,46 @@ private J arrayItems(Spec spec, J schema, bool[string] seen, size_t depth = 0)
         if (auto got = arrayItems(spec, v, seen, depth + 1))
             return got;
     return null;
+}
+
+/// True when the schema declares that it accepts a JSON array: `type: array`
+/// (or a 3.1 type list containing it), or untyped with `items`, directly or
+/// through `$ref`/`allOf`/`oneOf`/`anyOf`. An explicit other type wins over
+/// `items`; an unconstrained schema declares nothing, so it is false.
+private bool acceptsArray(Spec spec, J schema, bool[string] seen, size_t depth = 0)
+{
+    if (schema is null || !schema.isObj || !truthy(schema))
+        return false;
+    if (depth > maxSchemaDepth)
+        throw new OpenApiLimitException("array check too deep");
+    if (auto t = schema.get("type"))
+        if (truthy(t))
+        {
+            if (t.isStr)
+                return t.text == "array";
+            foreach (v; itemsOf(t))
+                if (v.orS("") == "array")
+                    return true;
+            return false;
+        }
+    if (auto it = schema.get("items"))
+        if (it.isObj)
+            return true;
+    if (schema.has("$ref"))
+    {
+        const name = spec.refName(schema);
+        if (name.length && name !in seen)
+        {
+            seen[name] = true;
+            if (acceptsArray(spec, spec.schemas.get(name), seen, depth + 1))
+                return true;
+        }
+    }
+    foreach (part; itemsOf(schema.get("allOf")).dup ~ itemsOf(schema.get("oneOf"))
+        ~ itemsOf(schema.get("anyOf")))
+        if (acceptsArray(spec, part, seen, depth + 1))
+            return true;
+    return false;
 }
 
 /// True when the schema is (through `$ref`/`allOf`/object `oneOf`/`anyOf`)
@@ -2134,7 +2179,8 @@ Catalog buildCatalog(Spec spec, string ns, ref CliCompat compat)
         c.requiredQuery = op.requiredQuery;
         c.optionalQuery = op.optionalQuery;
         c.params = op.params;
-        c.bodyFields = bodyFieldsOf(spec, op, c.variants);
+        string[] arrayFields;
+        c.bodyFields = bodyFieldsOf(spec, op, c.variants, arrayFields);
         c.rootServer = isRootServer(spec, op);
         c.operatorOnly = n.audience == "operator";
         // Empty means path order (the default); only x-cli.positional is recorded.
@@ -2174,14 +2220,13 @@ Catalog buildCatalog(Spec spec, string ns, ref CliCompat compat)
             auto in_ = NamingInput(op.operationId, op.method, op.path, c.pathParams,
                 op.requiredQuery ~ op.optionalQuery, fields, true, op.vendorExtensions);
             validatePositionalNames(in_, c.positional, where);
-            // A variadic positional sends a JSON array: its field must not be scalar.
+            // A variadic positional sends a JSON array: its field must accept one.
             if (isVariadicPositional(c.positional[$ - 1]))
             {
                 const vn = positionalName(c.positional[$ - 1]);
-                foreach (f; c.bodyFields)
-                    if (f.name == vn && f.kind != "json")
-                        throw new SpecModelException("variadic x-cli.positional '" ~ vn
-                            ~ "' must bind a request-body field of type array", where);
+                if (!arrayFields.canFind(vn))
+                    throw new SpecModelException("variadic x-cli.positional '" ~ vn
+                        ~ "' must bind a request-body field of type array", where);
             }
         }
         // An unusable x-idempotency-key does not block a runtime extension
@@ -3100,6 +3145,27 @@ unittest
         assertThrown!SpecModelException(buildCatalog(format(vdoc, `["n..."]`)));
         assertThrown!SpecModelException(buildCatalog(format(vdoc, `["..."]`)));
         assert(isVariadicPositional("xs...") && !isVariadicPositional("xs") && positionalName("xs...") == "xs");
+
+        // The field's schema must accept an array; the `json` flag kind alone
+        // (objects, unions, untyped) is not enough.
+        enum fdoc = `{"openapi": "3.1.0", "paths": {"/b": {"post": {"operationId": "startBatch",
+            "x-cli": {"positional": ["f..."]}, "requestBody": {"content": {"application/json": {"schema":
+              {"type": "object", "properties": {"f": %s}}}}}, "responses": {}}}},
+            "components": {"schemas": {"Obj": {"type": "object"},
+              "Arr": {"type": "array", "items": {"type": "string"}},
+              "Loop": {"allOf": [{"$ref": "#/components/schemas/Loop"}]}}}}`;
+        foreach (bad; [`{"type": "object"}`, `{"type": "object", "properties": {"a": {"type": "string"}}}`,
+            `{"properties": {"a": {"type": "string"}}}`, `{"$ref": "#/components/schemas/Obj"}`,
+            `{"allOf": [{"$ref": "#/components/schemas/Obj"}]}`, `{"type": ["object", "null"]}`,
+            `{"oneOf": [{"type": "object"}, {"type": "string"}]}`, `{}`,
+            `{"type": "object", "items": {"type": "string"}}`, `{"$ref": "#/components/schemas/Loop"}`])
+            assertThrown!SpecModelException(buildCatalog(format(fdoc, bad)), bad);
+        foreach (good; [`{"type": "array"}`, `{"$ref": "#/components/schemas/Arr"}`,
+            `{"allOf": [{"$ref": "#/components/schemas/Arr"}]}`, `{"type": ["array", "null"]}`,
+            `{"anyOf": [{"$ref": "#/components/schemas/Arr"}, {"type": "null"}]}`,
+            `{"oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]}`,
+            `{"items": {"type": "string"}}`])
+            assert(buildCatalog(format(fdoc, good)).commands[0].positional == ["f..."], good);
     }
     // Positional: unknown name, duplicate name, unbound path parameter.
     assertThrown!SpecModelException(buildCatalog(`{"paths": {"/x": {"get":
