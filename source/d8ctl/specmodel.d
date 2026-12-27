@@ -816,7 +816,14 @@ private ModelField[] bodyFieldsOf(Spec spec, ref OpInfo op, out ModelVariant[] v
         fields ~= ModelField(n, classifyProp(spec, p), (n in flat.required) !is null,
             cleanDoc(p.get("description").orS("")), enumValues(spec, p, seenEnum));
         if (acceptsArray(spec, p, null))
+        {
             arrayFields ~= n;
+            // A field that accepts an array takes its value as JSON, even
+            // when the schema's shape (an untyped enum of arrays, say) would
+            // classify it as a scalar (d8ctl#69).
+            fields[$ - 1].kind = "json";
+            fields[$ - 1].values = null;
+        }
     }
     return fields;
 }
@@ -3164,8 +3171,13 @@ unittest
             `{"allOf": [{"$ref": "#/components/schemas/Arr"}]}`, `{"type": ["array", "null"]}`,
             `{"anyOf": [{"$ref": "#/components/schemas/Arr"}, {"type": "null"}]}`,
             `{"oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]}`,
-            `{"items": {"type": "string"}}`])
-            assert(buildCatalog(format(fdoc, good)).commands[0].positional == ["f..."], good);
+            `{"items": {"type": "string"}}`, `{"items": {"type": "string"}, "enum": [["a"], ["b"]]}`])
+        {
+            auto gc = buildCatalog(format(fdoc, good)).commands[0];
+            assert(gc.positional == ["f..."], good);
+            // The array reaches dispatch as JSON, never as a quoted string.
+            assert(gc.bodyFields[0].kind == "json", good ~ " -> " ~ gc.bodyFields[0].kind);
+        }
     }
     // Positional: unknown name, duplicate name, unbound path parameter.
     assertThrown!SpecModelException(buildCatalog(`{"paths": {"/x": {"get":
