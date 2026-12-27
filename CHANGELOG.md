@@ -1,3 +1,10 @@
+# [0.20.0](https://github.com/camunda/d8ctl/compare/v0.19.0...v0.20.0) (2026-12-27)
+
+
+### Features
+
+* variadic last positional for x-cli extension operations ([#70](https://github.com/camunda/d8ctl/issues/70)) ([12e50b0](https://github.com/camunda/d8ctl/commit/12e50b05f90c0daa7371d8a9cb65fc4ce02e4826)), closes [#69](https://github.com/camunda/d8ctl/issues/69)
+
 # [0.19.0](https://github.com/camunda/d8ctl/compare/v0.18.1...v0.19.0) (2026-12-26)
 
 
