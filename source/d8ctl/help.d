@@ -6,7 +6,7 @@ module d8ctl.help;
 import d8ctl.profiles : profileHelp;
 import d8ctl.catalog;
 import d8ctl.parse : Kind, Order, Result;
-import d8ctl.specmodel : Catalog, firstSentence;
+import d8ctl.specmodel : Catalog, firstSentence, isVariadicPositional, positionalName;
 import d8ctl.util : eqIgnoreCase;
 import d8ctl.version_ : cliVersion;
 import std.algorithm : sort;
@@ -186,6 +186,12 @@ string resourceHelp(string ns, string resource, const(Catalog)* overlay = null,
     return buf.data;
 }
 
+/// `<name>` for a positional, `<name>...` for a variadic one (d8ctl#69).
+string positionalUsage(string p)
+{
+    return "<" ~ positionalName(p) ~ ">" ~ (isVariadicPositional(p) ? "..." : "");
+}
+
 string commandHelp(const Command* c)
 {
     auto buf = appender!string();
@@ -195,6 +201,14 @@ string commandHelp(const Command* c)
         buf.put(format("d8ctl %s %s %s\n\n", c.namespace, c.resource, c.verb));
     buf.put(c.summary);
     buf.put("\n\n");
+    if (c.positional.length)
+    {
+        string[] us;
+        foreach (p; c.positional)
+            us ~= positionalUsage(p);
+        buf.put(format("  usage       d8ctl %s %s %s [flags]\n", c.namespace,
+            c.paths.length ? c.paths[0].join(" ") : c.resource ~ " " ~ c.verb, us.join(" ")));
+    }
     buf.put(format("  HTTP        %s %s\n", c.method, c.path));
     buf.put(format("  operation   %s\n", c.operationId));
     if (c.addedInVersion.length)
@@ -221,7 +235,9 @@ string commandHelp(const Command* c)
     {
         buf.put("\nPositional arguments (x-cli, in order):\n");
         foreach (p; c.positional)
-            buf.put("  " ~ p ~ "\n");
+            buf.put("  " ~ positionalUsage(p) ~ (isVariadicPositional(p)
+                ? "  (one or more; sent as a JSON array, --" ~ positionalName(p) ~ "=JSON wins)" : "")
+                ~ "\n");
     }
     if (c.operatorOnly)
         buf.put("\nOperator-only: hidden and refused unless you pass --operator.\n");

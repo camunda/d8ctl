@@ -680,6 +680,12 @@ unittest
               "aliases": [["cancel", "run"]]},
             "parameters": [{"name": "id", "in": "path", "required": true}],
             "responses": {"200": {"description": "ok"}}}},
+        "/batch": {"post": {"operationId": "startBatch", "summary": "Start a batch",
+            "x-cli": {"command": ["start", "batch"], "positional": ["label", "issues..."]},
+            "requestBody": {"required": true, "content": {"application/json": {"schema":
+              {"type": "object", "required": ["issues"], "properties": {"label": {"type": "string"},
+               "issues": {"type": "array", "items": {"type": "string"}}}}}}},
+            "responses": {"200": {"description": "ok"}}}},
         "/agent": {"get": {"operationId": "getGuide", "summary": "The guide",
             "x-cli": {"command": ["guide"]}, "responses": {"200": {"description": "ok"}}}},
         "/agent/skill": {"get": {"operationId": "getSkill", "summary": "The skill",
@@ -740,7 +746,7 @@ unittest
     {
         import camunda.runtime : Transport;
         import d8ctl.dispatch : invoke, UsageException;
-        import std.exception : assertThrown;
+        import std.exception : assertThrown, collectException;
 
         auto client = Transport.fromEnv(["CAMUNDA_AUTH_STRATEGY": "NONE",
             "CAMUNDA_REST_ADDRESS": "http://h/api", "CAMUNDA_REST_ADDRESS_EXACT": "true"]);
@@ -767,6 +773,36 @@ unittest
         // Required fields are still enforced; path params are always positional.
         assertThrown!UsageException(dry(["t", "note", "add", "7", "--dry-run"]));
         assertThrown!UsageException(dry(["t", "note", "add", "--dry-run"]));
+
+        // Variadic last positional (d8ctl#69): the rest binds as one array.
+        import std.json : parseJSON;
+        string bodyOf(string d)
+        {
+            return d[d.indexOf("{") .. $];
+        }
+        auto vb = dry(["t", "start", "batch", "L", "o/r#1", "--dry-run", "o/r#2", "o/r#3"]);
+        auto vj = parseJSON(bodyOf(vb));
+        assert(vj["label"].str == "L" && vj["issues"].arrayNoRef.length == 3, vb);
+        assert(vj["issues"][0].str == "o/r#1" && vj["issues"][2].str == "o/r#3", vb);
+        // Zero arguments for the required array is a usage error.
+        auto ue = collectException!UsageException(dry(["t", "start", "batch", "L", "--dry-run"]));
+        assert(ue !is null && ue.msg.indexOf("<issues>...") >= 0, ue is null ? "" : ue.msg);
+        // ... unless the flag or --body supplies it; the flag wins on conflict.
+        auto vf = parseJSON(bodyOf(dry(["t", "start", "batch", "L", "a", "b",
+            `--issues=["x/y#9"]`, "--dry-run"])));
+        assert(vf["issues"].arrayNoRef.length == 1 && vf["issues"][0].str == "x/y#9");
+        auto vo = parseJSON(bodyOf(dry(["t", "start", "batch", "L", `--issues=["z"]`, "--dry-run"])));
+        assert(vo["issues"][0].str == "z");
+        // A non-variadic extension still rejects surplus arguments.
+        auto ex = collectException!UsageException(dry(["t", "thing", "show", "1", "2", "--dry-run"]));
+        assert(ex !is null && ex.msg.indexOf("unexpected extra") >= 0);
+        // Help renders it as `<issues>...`.
+        import d8ctl.help : commandHelp;
+        auto bh = parse(["t", "start", "batch", "--help"], dir);
+        auto ht = commandHelp(bh.command);
+        assert(ht.indexOf("d8ctl t start batch <label> <issues>... [flags]") >= 0, ht);
+        auto th2 = commandHelp(parse(["t", "thing", "show", "--help"], dir).command);
+        assert(th2.indexOf("<id> [flags]") >= 0 && th2.indexOf("...") < 0, th2);
     }
 
     // Operator-only: refused without --operator, allowed with it.

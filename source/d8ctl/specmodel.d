@@ -788,7 +788,10 @@ private string kindOf(ref OpInfo op)
     return "json";
 }
 
-private ModelField[] bodyFieldsOf(Spec spec, ref OpInfo op, out ModelVariant[] variants)
+/// `arrayFields` names the fields whose schema accepts a JSON array: a field's
+/// `json` kind covers objects and unions too.
+private ModelField[] bodyFieldsOf(Spec spec, ref OpInfo op, out ModelVariant[] variants,
+    out string[] arrayFields)
 {
     import std.algorithm.searching : canFind;
 
@@ -812,6 +815,15 @@ private ModelField[] bodyFieldsOf(Spec spec, ref OpInfo op, out ModelVariant[] v
         bool[string] seenEnum;
         fields ~= ModelField(n, classifyProp(spec, p), (n in flat.required) !is null,
             cleanDoc(p.get("description").orS("")), enumValues(spec, p, seenEnum));
+        if (acceptsArray(spec, p, null))
+        {
+            arrayFields ~= n;
+            // A field that accepts an array takes its value as JSON, even
+            // when the schema's shape (an untyped enum of arrays, say) would
+            // classify it as a scalar (d8ctl#69).
+            fields[$ - 1].kind = "json";
+            fields[$ - 1].values = null;
+        }
     }
     return fields;
 }
@@ -894,6 +906,46 @@ private J arrayItems(Spec spec, J schema, bool[string] seen, size_t depth = 0)
         if (auto got = arrayItems(spec, v, seen, depth + 1))
             return got;
     return null;
+}
+
+/// True when the schema declares that it accepts a JSON array: `type: array`
+/// (or a 3.1 type list containing it), or untyped with `items`, directly or
+/// through `$ref`/`allOf`/`oneOf`/`anyOf`. An explicit other type wins over
+/// `items`; an unconstrained schema declares nothing, so it is false.
+private bool acceptsArray(Spec spec, J schema, bool[string] seen, size_t depth = 0)
+{
+    if (schema is null || !schema.isObj || !truthy(schema))
+        return false;
+    if (depth > maxSchemaDepth)
+        throw new OpenApiLimitException("array check too deep");
+    if (auto t = schema.get("type"))
+        if (truthy(t))
+        {
+            if (t.isStr)
+                return t.text == "array";
+            foreach (v; itemsOf(t))
+                if (v.orS("") == "array")
+                    return true;
+            return false;
+        }
+    if (auto it = schema.get("items"))
+        if (it.isObj)
+            return true;
+    if (schema.has("$ref"))
+    {
+        const name = spec.refName(schema);
+        if (name.length && name !in seen)
+        {
+            seen[name] = true;
+            if (acceptsArray(spec, spec.schemas.get(name), seen, depth + 1))
+                return true;
+        }
+    }
+    foreach (part; itemsOf(schema.get("allOf")).dup ~ itemsOf(schema.get("oneOf"))
+        ~ itemsOf(schema.get("anyOf")))
+        if (acceptsArray(spec, part, seen, depth + 1))
+            return true;
+    return false;
 }
 
 /// True when the schema is (through `$ref`/`allOf`/object `oneOf`/`anyOf`)
@@ -1447,6 +1499,15 @@ CliExt parseCliExt(J vendorExtensions, string where, ref CliCompat compat, strin
                 if (!p.isStr || !p.text.length)
                     throw new SpecModelException("x-cli.positional entries must be non-empty names",
                         where ~ "/x-cli/positional/" ~ i.to!string);
+                // A trailing `...` marks the LAST entry variadic (d8ctl#69,
+                // nano-ide ADR 0068); it is kept inline in the name.
+                const bare = positionalName(p.text);
+                if (!bare.length)
+                    throw new SpecModelException("x-cli.positional entries must be non-empty names",
+                        where ~ "/x-cli/positional/" ~ i.to!string);
+                if (isVariadicPositional(p.text) && i + 1 != itemsOf(x.fields[k]).length)
+                    throw new SpecModelException("the variadic marker '...' is only allowed on the "
+                        ~ "last x-cli.positional entry", where ~ "/x-cli/positional/" ~ i.to!string);
                 c.positional ~= p.text;
             }
             break;
@@ -2125,7 +2186,8 @@ Catalog buildCatalog(Spec spec, string ns, ref CliCompat compat)
         c.requiredQuery = op.requiredQuery;
         c.optionalQuery = op.optionalQuery;
         c.params = op.params;
-        c.bodyFields = bodyFieldsOf(spec, op, c.variants);
+        string[] arrayFields;
+        c.bodyFields = bodyFieldsOf(spec, op, c.variants, arrayFields);
         c.rootServer = isRootServer(spec, op);
         c.operatorOnly = n.audience == "operator";
         // Empty means path order (the default); only x-cli.positional is recorded.
@@ -2165,6 +2227,14 @@ Catalog buildCatalog(Spec spec, string ns, ref CliCompat compat)
             auto in_ = NamingInput(op.operationId, op.method, op.path, c.pathParams,
                 op.requiredQuery ~ op.optionalQuery, fields, true, op.vendorExtensions);
             validatePositionalNames(in_, c.positional, where);
+            // A variadic positional sends a JSON array: its field must accept one.
+            if (isVariadicPositional(c.positional[$ - 1]))
+            {
+                const vn = positionalName(c.positional[$ - 1]);
+                if (!arrayFields.canFind(vn))
+                    throw new SpecModelException("variadic x-cli.positional '" ~ vn
+                        ~ "' must bind a request-body field of type array", where);
+            }
         }
         // An unusable x-idempotency-key does not block a runtime extension
         // (#64): the operation loads without safe retry, with a warning.
@@ -2417,6 +2487,12 @@ private CliNaming metadataNaming(J raw, ref OpInfo op, ref CliCompat compat)
     foreach (a; itemsOf(al))
         n.aliases ~= words(a, "aliases");
     n.positional = words(j.get("positional"), "positional");
+    // The projection records a variadic last positional as `variadic: true`
+    // beside the stripped names (nano-ide ADR 0068); keep it inline (d8ctl#69).
+    auto va = j.get("variadic");
+    if (truthy(va) && n.positional.length
+        && !isVariadicPositional(n.positional[$ - 1]))
+        n.positional[$ - 1] ~= "...";
     // Explicit (word-for-word) paths are what x-cli.command authored; derived
     // names keep d8ctl's resource/verb lookup in either order.
     auto x = parseCliExt(op.vendorExtensions, where, compat, op.operationId);
@@ -2499,6 +2575,19 @@ private void checkPathConflicts(ref string[][] known, string[] p, string opId, s
     known ~= p;
 }
 
+/// True when an `x-cli.positional` entry carries the variadic marker
+/// (a trailing `...`, d8ctl#69): it takes all remaining arguments as an array.
+bool isVariadicPositional(string p) pure nothrow @nogc
+{
+    return p.length > 3 && p[$ - 3 .. $] == "...";
+}
+
+/// An `x-cli.positional` entry without its variadic marker.
+string positionalName(string p) pure nothrow @nogc
+{
+    return p.length >= 3 && p[$ - 3 .. $] == "..." ? p[0 .. $ - 3] : p;
+}
+
 /// `x-cli.positional` must name each input at most once and bind every path
 /// parameter (an unbound placeholder would otherwise reach the request URL).
 /// With `op.knownInputs`, each name must also be a path or query parameter or
@@ -2506,9 +2595,14 @@ private void checkPathConflicts(ref string[][] known, string[] p, string opId, s
 private void validatePositionalNames(const ref NamingInput op, const string[] positional, string where)
 {
     bool[string] seen;
-    foreach (i, p; positional)
+    foreach (i, marked; positional)
     {
         const at = where ~ "/x-cli/positional/" ~ i.to!string;
+        const p = positionalName(marked);
+        if (isVariadicPositional(marked) && (i + 1 != positional.length || op.pathParams.canFind(p)
+            || op.queryParams.canFind(p)))
+            throw new SpecModelException("variadic x-cli.positional '" ~ p ~ "' must be the last "
+                ~ "entry and bind a request-body field", at);
         if (p in seen)
             throw new SpecModelException("duplicate x-cli.positional name '" ~ p ~ "'", at);
         seen[p] = true;
@@ -3044,6 +3138,47 @@ unittest
     assertThrown!SpecModelException(buildCatalog(`{"paths": {"/x": {"get":
         {"operationId": "getX", "x-cli": {"audience": "operater"}, "x-mcp": {"exclude": true},
         "responses": {}}}}}`));
+    // Variadic last positional (d8ctl#69): kept inline as `name...`; only on
+    // the last entry, and only bound to an array body field.
+    enum vdoc = `{"paths": {"/b": {"post": {"operationId": "startBatch",
+        "x-cli": {"positional": %s}, "requestBody": {"content": {"application/json": {"schema":
+          {"type": "object", "properties": {"n": {"type": "string"},
+           "issues": {"type": "array", "items": {"type": "string"}}}}}}}, "responses": {}}}}}`;
+    {
+        import std.format : format;
+
+        assert(buildCatalog(format(vdoc, `["n", "issues..."]`)).commands[0].positional == ["n", "issues..."]);
+        assertThrown!SpecModelException(buildCatalog(format(vdoc, `["issues...", "n"]`)));
+        assertThrown!SpecModelException(buildCatalog(format(vdoc, `["n..."]`)));
+        assertThrown!SpecModelException(buildCatalog(format(vdoc, `["..."]`)));
+        assert(isVariadicPositional("xs...") && !isVariadicPositional("xs") && positionalName("xs...") == "xs");
+
+        // The field's schema must accept an array; the `json` flag kind alone
+        // (objects, unions, untyped) is not enough.
+        enum fdoc = `{"openapi": "3.1.0", "paths": {"/b": {"post": {"operationId": "startBatch",
+            "x-cli": {"positional": ["f..."]}, "requestBody": {"content": {"application/json": {"schema":
+              {"type": "object", "properties": {"f": %s}}}}}, "responses": {}}}},
+            "components": {"schemas": {"Obj": {"type": "object"},
+              "Arr": {"type": "array", "items": {"type": "string"}},
+              "Loop": {"allOf": [{"$ref": "#/components/schemas/Loop"}]}}}}`;
+        foreach (bad; [`{"type": "object"}`, `{"type": "object", "properties": {"a": {"type": "string"}}}`,
+            `{"properties": {"a": {"type": "string"}}}`, `{"$ref": "#/components/schemas/Obj"}`,
+            `{"allOf": [{"$ref": "#/components/schemas/Obj"}]}`, `{"type": ["object", "null"]}`,
+            `{"oneOf": [{"type": "object"}, {"type": "string"}]}`, `{}`,
+            `{"type": "object", "items": {"type": "string"}}`, `{"$ref": "#/components/schemas/Loop"}`])
+            assertThrown!SpecModelException(buildCatalog(format(fdoc, bad)), bad);
+        foreach (good; [`{"type": "array"}`, `{"$ref": "#/components/schemas/Arr"}`,
+            `{"allOf": [{"$ref": "#/components/schemas/Arr"}]}`, `{"type": ["array", "null"]}`,
+            `{"anyOf": [{"$ref": "#/components/schemas/Arr"}, {"type": "null"}]}`,
+            `{"oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]}`,
+            `{"items": {"type": "string"}}`, `{"items": {"type": "string"}, "enum": [["a"], ["b"]]}`])
+        {
+            auto gc = buildCatalog(format(fdoc, good)).commands[0];
+            assert(gc.positional == ["f..."], good);
+            // The array reaches dispatch as JSON, never as a quoted string.
+            assert(gc.bodyFields[0].kind == "json", good ~ " -> " ~ gc.bodyFields[0].kind);
+        }
+    }
     // Positional: unknown name, duplicate name, unbound path parameter.
     assertThrown!SpecModelException(buildCatalog(`{"paths": {"/x": {"get":
         {"operationId": "getX", "x-cli": {"positional": ["nope"]}, "responses": {}}}}}`));

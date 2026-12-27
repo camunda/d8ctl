@@ -10,6 +10,7 @@ module d8ctl.dispatch;
 import camunda.runtime;
 import d8ctl.catalog : BodyField, Command, ParamField;
 import d8ctl.parse : Result;
+import d8ctl.specmodel : isVariadicPositional, positionalName;
 import std.json;
 import std.string : replace;
 import std.uri : encodeComponent;
@@ -42,7 +43,12 @@ string invoke(Transport client, const ref Result r, string headersJson = null, s
 
     // Positional arguments: path parameters in path order, or the order
     // x-cli.positional declares (runtime extensions, #9).
-    auto posNames = c.positional.length ? c.positional : c.pathParams;
+    auto posNames = c.positional.length ? c.positional.dup : c.pathParams.dup;
+    // A variadic last positional (`name...`, d8ctl#69) takes every remaining
+    // argument as one JSON array.
+    const variadic = c.positional.length && isVariadicPositional(c.positional[$ - 1]);
+    if (variadic)
+        posNames[$ - 1] = positionalName(posNames[$ - 1]);
 
     // Path parameters are always required positionally. An x-cli.positional
     // query/body field may be omitted (or given as a flag / via --body); the
@@ -56,7 +62,7 @@ string invoke(Transport client, const ref Result r, string headersJson = null, s
             "missing positional argument(s). Need: " ~ joinComma(posNames[0 .. needed])
             ~ ". See `d8ctl " ~ c.namespace ~ " " ~ c.resource ~ " " ~ c.verb ~ " --help`.");
 
-    if (r.positionals.length > posNames.length)
+    if (!variadic && r.positionals.length > posNames.length)
         throw new UsageException("unexpected extra argument(s).");
 
     // Bind positionals: path parameters fill the path; with x-cli.positional
@@ -85,7 +91,33 @@ string invoke(Transport client, const ref Result r, string headersJson = null, s
             columns ~= splitColumns(sel[1], "--" ~ sel[0]);
     }
     string[] pathNames, pathValues;
-    foreach (i, p; posNames[0 .. r.positionals.length])
+    const fixedCount = variadic ? posNames.length - 1 : posNames.length;
+    const boundCount = r.positionals.length < fixedCount ? r.positionals.length : fixedCount;
+    if (variadic)
+    {
+        const vn = posNames[$ - 1];
+        auto rest = r.positionals[boundCount .. $];
+        if (rest.length)
+        {
+            // A `--name=JSON` flag for the same field wins on conflict.
+            if (vn !in named)
+            {
+                JSONValue[] items;
+                foreach (a; rest)
+                    items ~= JSONValue(a);
+                named[vn] = JSONValue(items).toString();
+            }
+        }
+        // With --body, buildBody's required-field check decides.
+        else if (vn !in named && !r.flags.bodyJson.length)
+        {
+            foreach (f; c.bodyFields)
+                if (f.name == vn && f.required)
+                    throw new UsageException("missing <" ~ vn ~ ">...: give at least one. See `d8ctl "
+                        ~ c.namespace ~ " " ~ c.resource ~ " " ~ c.verb ~ " --help`.");
+        }
+    }
+    foreach (i, p; posNames[0 .. boundCount])
     {
         if (isPathParam(c, p))
         {
