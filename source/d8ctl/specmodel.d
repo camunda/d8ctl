@@ -1447,6 +1447,15 @@ CliExt parseCliExt(J vendorExtensions, string where, ref CliCompat compat, strin
                 if (!p.isStr || !p.text.length)
                     throw new SpecModelException("x-cli.positional entries must be non-empty names",
                         where ~ "/x-cli/positional/" ~ i.to!string);
+                // A trailing `...` marks the LAST entry variadic (d8ctl#69,
+                // nano-ide ADR 0068); it is kept inline in the name.
+                const bare = positionalName(p.text);
+                if (!bare.length)
+                    throw new SpecModelException("x-cli.positional entries must be non-empty names",
+                        where ~ "/x-cli/positional/" ~ i.to!string);
+                if (isVariadicPositional(p.text) && i + 1 != itemsOf(x.fields[k]).length)
+                    throw new SpecModelException("the variadic marker '...' is only allowed on the "
+                        ~ "last x-cli.positional entry", where ~ "/x-cli/positional/" ~ i.to!string);
                 c.positional ~= p.text;
             }
             break;
@@ -2165,6 +2174,15 @@ Catalog buildCatalog(Spec spec, string ns, ref CliCompat compat)
             auto in_ = NamingInput(op.operationId, op.method, op.path, c.pathParams,
                 op.requiredQuery ~ op.optionalQuery, fields, true, op.vendorExtensions);
             validatePositionalNames(in_, c.positional, where);
+            // A variadic positional sends a JSON array: its field must not be scalar.
+            if (isVariadicPositional(c.positional[$ - 1]))
+            {
+                const vn = positionalName(c.positional[$ - 1]);
+                foreach (f; c.bodyFields)
+                    if (f.name == vn && f.kind != "json")
+                        throw new SpecModelException("variadic x-cli.positional '" ~ vn
+                            ~ "' must bind a request-body field of type array", where);
+            }
         }
         // An unusable x-idempotency-key does not block a runtime extension
         // (#64): the operation loads without safe retry, with a warning.
@@ -2417,6 +2435,12 @@ private CliNaming metadataNaming(J raw, ref OpInfo op, ref CliCompat compat)
     foreach (a; itemsOf(al))
         n.aliases ~= words(a, "aliases");
     n.positional = words(j.get("positional"), "positional");
+    // The projection records a variadic last positional as `variadic: true`
+    // beside the stripped names (nano-ide ADR 0068); keep it inline (d8ctl#69).
+    auto va = j.get("variadic");
+    if (truthy(va) && n.positional.length
+        && !isVariadicPositional(n.positional[$ - 1]))
+        n.positional[$ - 1] ~= "...";
     // Explicit (word-for-word) paths are what x-cli.command authored; derived
     // names keep d8ctl's resource/verb lookup in either order.
     auto x = parseCliExt(op.vendorExtensions, where, compat, op.operationId);
@@ -2499,6 +2523,19 @@ private void checkPathConflicts(ref string[][] known, string[] p, string opId, s
     known ~= p;
 }
 
+/// True when an `x-cli.positional` entry carries the variadic marker
+/// (a trailing `...`, d8ctl#69): it takes all remaining arguments as an array.
+bool isVariadicPositional(string p) pure nothrow @nogc
+{
+    return p.length > 3 && p[$ - 3 .. $] == "...";
+}
+
+/// An `x-cli.positional` entry without its variadic marker.
+string positionalName(string p) pure nothrow @nogc
+{
+    return p.length >= 3 && p[$ - 3 .. $] == "..." ? p[0 .. $ - 3] : p;
+}
+
 /// `x-cli.positional` must name each input at most once and bind every path
 /// parameter (an unbound placeholder would otherwise reach the request URL).
 /// With `op.knownInputs`, each name must also be a path or query parameter or
@@ -2506,9 +2543,14 @@ private void checkPathConflicts(ref string[][] known, string[] p, string opId, s
 private void validatePositionalNames(const ref NamingInput op, const string[] positional, string where)
 {
     bool[string] seen;
-    foreach (i, p; positional)
+    foreach (i, marked; positional)
     {
         const at = where ~ "/x-cli/positional/" ~ i.to!string;
+        const p = positionalName(marked);
+        if (isVariadicPositional(marked) && (i + 1 != positional.length || op.pathParams.canFind(p)
+            || op.queryParams.canFind(p)))
+            throw new SpecModelException("variadic x-cli.positional '" ~ p ~ "' must be the last "
+                ~ "entry and bind a request-body field", at);
         if (p in seen)
             throw new SpecModelException("duplicate x-cli.positional name '" ~ p ~ "'", at);
         seen[p] = true;
@@ -3044,6 +3086,21 @@ unittest
     assertThrown!SpecModelException(buildCatalog(`{"paths": {"/x": {"get":
         {"operationId": "getX", "x-cli": {"audience": "operater"}, "x-mcp": {"exclude": true},
         "responses": {}}}}}`));
+    // Variadic last positional (d8ctl#69): kept inline as `name...`; only on
+    // the last entry, and only bound to an array body field.
+    enum vdoc = `{"paths": {"/b": {"post": {"operationId": "startBatch",
+        "x-cli": {"positional": %s}, "requestBody": {"content": {"application/json": {"schema":
+          {"type": "object", "properties": {"n": {"type": "string"},
+           "issues": {"type": "array", "items": {"type": "string"}}}}}}}, "responses": {}}}}}`;
+    {
+        import std.format : format;
+
+        assert(buildCatalog(format(vdoc, `["n", "issues..."]`)).commands[0].positional == ["n", "issues..."]);
+        assertThrown!SpecModelException(buildCatalog(format(vdoc, `["issues...", "n"]`)));
+        assertThrown!SpecModelException(buildCatalog(format(vdoc, `["n..."]`)));
+        assertThrown!SpecModelException(buildCatalog(format(vdoc, `["..."]`)));
+        assert(isVariadicPositional("xs...") && !isVariadicPositional("xs") && positionalName("xs...") == "xs");
+    }
     // Positional: unknown name, duplicate name, unbound path parameter.
     assertThrown!SpecModelException(buildCatalog(`{"paths": {"/x": {"get":
         {"operationId": "getX", "x-cli": {"positional": ["nope"]}, "responses": {}}}}}`));
